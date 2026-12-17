@@ -63,11 +63,12 @@ passes = 5
 # Cut every second pass in the other direction, so that each edge is cut
 # both ways.
 reverse = true
-# Start the mark search this far above and left of the first mark, in mm. A
-# negative value starts it below and right of the mark, further on the paper.
-# On the Cameo 5 Alpha: 10 and 0 started on the mat, -15 on the square and
-# -20 on the card art.
-search_margin = -10.0
+# Start the mark search this far left of (x) and above (y) the first mark, in
+# mm. A negative value starts it right of or below the mark, further on the
+# paper. On the Cameo 5 Alpha, with x and y the same: 10 and 0 started on the
+# mat, -15 on the square and -20 on the card art. -10 did not find the square.
+search_margin_x = -5.0
+search_margin_y = -10.0
 # Tell the cutter this mark size, in mm, instead of the printed 20 mm x 1 mm.
 # 0.5 is the inkscape-silhouette and Silhouette Studio default thickness.
 mark_thickness = 0.5

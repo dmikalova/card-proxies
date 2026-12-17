@@ -283,11 +283,12 @@ func TestCutArgsSearchMargin(t *testing.T) {
 	if hasMargin(CutArgs(c, testSheet(t), "cut.svg", "cut.log", CutSheet)) {
 		t.Error("CutArgs sends a search margin without cut.search_margin")
 	}
-	margin := 0.0
-	c.SearchMargin = &margin
+	x, y := -5.0, -10.0
+	c.SearchMarginX, c.SearchMarginY = &x, &y
 	args := CutArgs(c, testSheet(t), "cut.svg", "cut.log", CutSheet)
-	if !slices.Contains(args, "--regsearchmargin=0") {
-		t.Errorf("CutArgs = %v, want --regsearchmargin=0", args)
+	if !slices.Contains(args, "--regsearchmarginx=-5") ||
+		!slices.Contains(args, "--regsearchmarginy=-10") {
+		t.Errorf("CutArgs = %v, want --regsearchmarginx=-5 and --regsearchmarginy=-10", args)
 	}
 	if hasMargin(CutArgs(c, testSheet(t), "cut.svg", "cut.log", CutTest)) {
 		t.Error("CutArgs(CutTest) sends a search margin, but a test cut has no marks")
