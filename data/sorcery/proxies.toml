@@ -52,8 +52,9 @@ registration = 4
 # Tabloid paper is 17 in long, so it needs the 12 x 24 in mat.
 mat = "cameo_12x24"
 tool = "autoblade"
-# Caution: these are starting values, not tested values. Check them with
-# mage sorcery:testCut on a laminated scrap before you cut a sheet.
+# Tested on 4 mil laminated glossy card stock: slot 9 of the test sheet cut
+# clean on all edges. Check them with mage sorcery:testCut after a change
+# of blade, mat or card stock.
 # AutoBlade depth 0 to 10, pressure 1 to 40, speed 1 to 30, passes 1 to 8.
 depth = 7
 pressure = 22
@@ -61,7 +62,7 @@ speed = 5
 passes = 5
 # Cut every second pass in the other direction, so that each edge is cut
 # both ways.
-reverse = false
+reverse = true
 # Move the cut against the print, in mm: + x moves right, + y moves down.
 x_offset = 0.0
 y_offset = 0.0
