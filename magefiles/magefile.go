@@ -259,6 +259,10 @@ func sendCut(
 	args := sorcery.CutArgs(c, sheet, svg, filepath.Join(dir, name+".log"), mode, rollOut)
 	cmd := exec.CommandContext(ctx, python, append([]string{"sendto_silhouette.py"}, args...)...)
 	cmd.Dir = driver
+	// The driver runs "inkscape --version" for its log. macOS stops that
+	// launch of the app from a terminal and says that Inkscape is damaged.
+	// A command that does not exist makes inkex skip the call.
+	cmd.Env = append(os.Environ(), "INKSCAPE_COMMAND=inkscape-not-used-to-cut")
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	fmt.Printf("%s %s\n", python, strings.Join(cmd.Args[1:], " "))
 	if err := cmd.Run(); err != nil {
