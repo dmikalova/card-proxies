@@ -68,6 +68,9 @@ reverse = true
 # On the Cameo 5 Alpha: 10 and 0 started on the mat, -15 on the square and
 # -20 on the card art.
 search_margin = -10.0
+# Tell the cutter this mark size, in mm, instead of the printed 20 mm x 1 mm.
+# 0.5 is the inkscape-silhouette and Silhouette Studio default thickness.
+mark_thickness = 0.5
 # Move the cut against the print, in mm: + x moves right, + y moves down.
 x_offset = 0.0
 y_offset = 0.0

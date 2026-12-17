@@ -293,3 +293,18 @@ func TestCutArgsSearchMargin(t *testing.T) {
 		t.Error("CutArgs(CutTest) sends a search margin, but a test cut has no marks")
 	}
 }
+
+func TestCutArgsMarkSize(t *testing.T) {
+	c := testCutConfig()
+	thickness := 0.5
+	c.MarkThickness = &thickness
+	s := testSheet(t)
+	args := CutArgs(c, s, "cut.svg", "cut.log", CutSheet)
+	if !slices.Contains(args, "--regmarkthickness=0.5") ||
+		!slices.Contains(args, "--regmarklength=20") {
+		t.Errorf("CutArgs = %v, want thickness 0.5 and the printed length 20", args)
+	}
+	if !near(s.Mark.Thickness, 1) {
+		t.Errorf("CutArgs changed the sheet: mark = %+v", s.Mark)
+	}
+}

@@ -35,6 +35,10 @@ type CutConfig struct {
 	// SearchMargin is how far above and left of the first registration mark
 	// the mark search starts, in mm. Nil uses the driver default, 10.
 	SearchMargin *float64 `toml:"search_margin"`
+	// MarkLength and MarkThickness replace the registration mark size that
+	// the cutter is told, in mm. Nil sends the size that the PDF prints.
+	MarkLength    *float64 `toml:"mark_length"`
+	MarkThickness *float64 `toml:"mark_thickness"`
 	// XOffset and YOffset move the cut against the print, in mm. A positive
 	// X moves the cut right and a positive Y moves it down.
 	XOffset float64 `toml:"x_offset"`
@@ -429,6 +433,12 @@ const (
 func CutArgs(c *CutConfig, s *Sheet, svgPath, logPath string, mode CutMode) []string {
 	flag := func(name string, v any) string { return fmt.Sprintf("--%s=%v", name, v) }
 	m := s.Mark
+	if c.MarkLength != nil {
+		m.Length = *c.MarkLength
+	}
+	if c.MarkThickness != nil {
+		m.Thickness = *c.MarkThickness
+	}
 	args := []string{
 		flag("media", 300), // Custom: use the settings below.
 		flag("cuttingmat", c.Mat),
