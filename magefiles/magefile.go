@@ -149,8 +149,8 @@ func (Sorcery) TCGplayer(ctx context.Context) error {
 
 // Cut cuts one printed sheet of the newest staged run. Put the sheet on the
 // mat and load the mat first. The cutter finds the registration marks, cuts
-// the cards with the [cut] settings in proxies.toml, then rolls the sheet
-// out. Run it once for each sheet.
+// the cards with the [cut] settings in proxies.toml, then returns the mat to
+// the front. Run it once for each sheet.
 func (Sorcery) Cut(ctx context.Context) error {
 	return cut(ctx, sorcery.CutSheet, 0)
 }
@@ -169,10 +169,10 @@ func (Sorcery) CutDryRun(ctx context.Context) error {
 }
 
 // TestCut cuts card slots without registration marks, to check the blade
-// settings on a sheet with no marks, such as "2:pressure=25 3:depth=8". Each
-// slot can change depth, pressure, speed and passes from [cut]. The mat
-// returns to the start between slots, and rolls out after the last one. Put
-// the sheet at the top left of the mat grid.
+// settings on a sheet with no marks, such as "9:reverse=1". Each slot can
+// change depth, pressure, speed, passes and reverse from [cut]. The mat
+// returns to the front after each slot. Put the sheet at the top left of the
+// mat grid.
 func (Sorcery) TestCut(ctx context.Context, series string) error {
 	p, cfg, err := cutConfig()
 	if err != nil {
@@ -182,7 +182,7 @@ func (Sorcery) TestCut(ctx context.Context, series string) error {
 	if err != nil {
 		return err
 	}
-	for i, tc := range cuts {
+	for _, tc := range cuts {
 		sheet, err := cutSheet(cfg, tc.Slot)
 		if err != nil {
 			return err
@@ -190,8 +190,7 @@ func (Sorcery) TestCut(ctx context.Context, series string) error {
 		fmt.Printf("\nSlot %d: depth %d, pressure %d, speed %d, passes %d\n",
 			tc.Slot, tc.Cut.Depth, tc.Cut.Pressure, tc.Cut.Speed, tc.Cut.Passes)
 		name := fmt.Sprintf("test-cut-%d", tc.Slot)
-		last := i == len(cuts)-1
-		if err := sendCut(ctx, &tc.Cut, sheet, p.Runs, name, sorcery.CutTest, last); err != nil {
+		if err := sendCut(ctx, &tc.Cut, sheet, p.Runs, name, sorcery.CutTest); err != nil {
 			return err
 		}
 	}
@@ -217,7 +216,7 @@ func cut(ctx context.Context, mode sorcery.CutMode, slot int) error {
 	if slot != 0 {
 		name = fmt.Sprintf("cut-slot-%d", slot)
 	}
-	return sendCut(ctx, cfg.Cut, sheet, p.Run(id), name, mode, true)
+	return sendCut(ctx, cfg.Cut, sheet, p.Run(id), name, mode)
 }
 
 func cutConfig() (sorcery.Paths, *sorcery.Config, error) {
@@ -243,7 +242,6 @@ func sendCut(
 	sheet *sorcery.Sheet,
 	dir, name string,
 	mode sorcery.CutMode,
-	rollOut bool,
 ) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return fmt.Errorf("make %s: %w", dir, err)
@@ -256,7 +254,7 @@ func sendCut(
 	if err != nil {
 		return err
 	}
-	args := sorcery.CutArgs(c, sheet, svg, filepath.Join(dir, name+".log"), mode, rollOut)
+	args := sorcery.CutArgs(c, sheet, svg, filepath.Join(dir, name+".log"), mode)
 	cmd := exec.CommandContext(ctx, python, append([]string{"sendto_silhouette.py"}, args...)...)
 	cmd.Dir = driver
 	// The driver runs "inkscape --version" for its log. macOS stops that

@@ -291,15 +291,6 @@ func (s *Sheet) Slot(n int) (*Sheet, error) {
 	return &one, nil
 }
 
-// bottom is the lowest card edge of the sheet, in mm.
-func (s *Sheet) bottom() float64 {
-	var b float64
-	for _, c := range s.Cards {
-		b = math.Max(b, c.Y+c.Height)
-	}
-	return b
-}
-
 // TestCut is one card slot of a test cut series and its cut settings.
 type TestCut struct {
 	Slot int
@@ -428,29 +419,13 @@ const (
 	CutTest
 )
 
-// rollOutMargin is how far past the bottom edge of the paper a roll-out
-// feeds the mat, in mm.
-const rollOutMargin = 20.0
-
 // CutArgs gives the inkscape-silhouette sendto_silhouette.py arguments that
 // cut the sheet in svgPath, and write the driver log to logPath.
-//
-// If rollOut is true, the cutter feeds the mat until the bottom edge of the
-// paper is out, and keeps the mat in the rollers. Else it returns the mat to
-// where the cut started, so that the next cut uses the same origin.
-func CutArgs(c *CutConfig, s *Sheet, svgPath, logPath string, mode CutMode, rollOut bool) []string {
+// After the cut, the cutter returns the mat to the front, where the cut
+// started, so that the next cut uses the same origin.
+func CutArgs(c *CutConfig, s *Sheet, svgPath, logPath string, mode CutMode) []string {
 	flag := func(name string, v any) string { return fmt.Sprintf("--%s=%v", name, v) }
 	m := s.Mark
-	end := []string{flag("endposition", "start")}
-	if rollOut {
-		// The driver moves to the bottom of the cut, plus end_offset. The
-		// registration origin is the same for the cut and the paper, so the
-		// distance from the cut to the paper edge is the same in both.
-		end = []string{
-			flag("endposition", "below"),
-			flag("end_offset", num(s.Height-s.bottom()+rollOutMargin)),
-		}
-	}
 	args := []string{
 		flag("media", 300), // Custom: use the settings below.
 		flag("cuttingmat", c.Mat),
@@ -463,8 +438,8 @@ func CutArgs(c *CutConfig, s *Sheet, svgPath, logPath string, mode CutMode, roll
 		flag("preview", false),
 		flag("wait_done", true),
 		flag("logfile", logPath),
+		flag("endposition", "start"),
 	}
-	args = append(args, end...)
 	if mode == CutTest {
 		return append(args, svgPath)
 	}

@@ -106,7 +106,7 @@ func testCutConfig() *CutConfig {
 }
 
 func TestCutArgs(t *testing.T) {
-	args := CutArgs(testCutConfig(), testSheet(t), "cut.svg", "cut.log", CutSheet, true)
+	args := CutArgs(testCutConfig(), testSheet(t), "cut.svg", "cut.log", CutSheet)
 	for _, want := range []string{
 		"--media=300", "--cuttingmat=cameo_12x24", "--tool=autoblade", "--depth=7",
 		"--pressure=30", "--speed=5", "--multipass=2", "--x_off=0.5", "--y_off=0",
@@ -127,11 +127,11 @@ func TestCutArgs(t *testing.T) {
 }
 
 func TestCutArgsModes(t *testing.T) {
-	dry := CutArgs(testCutConfig(), testSheet(t), "cut.svg", "cut.log", CutDryRun, true)
+	dry := CutArgs(testCutConfig(), testSheet(t), "cut.svg", "cut.log", CutDryRun)
 	if !slices.Contains(dry, "--dry_run=true") {
 		t.Errorf("CutArgs(CutDryRun) = %v, want --dry_run=true", dry)
 	}
-	test := CutArgs(testCutConfig(), testSheet(t), "cut.svg", "cut.log", CutTest, false)
+	test := CutArgs(testCutConfig(), testSheet(t), "cut.svg", "cut.log", CutTest)
 	if slices.Contains(test, "--regmark=true") || slices.Contains(test, "--testcut=true") {
 		t.Errorf("CutArgs(CutTest) = %v, want the SVG cut without marks", test)
 	}
@@ -212,28 +212,15 @@ func TestSheetSlot(t *testing.T) {
 }
 
 func TestCutArgsEnd(t *testing.T) {
-	s := testSheet(t)
-	// The last card ends at 393.7847 mm. The paper ends at 431.8 mm.
-	all := CutArgs(testCutConfig(), s, "cut.svg", "cut.log", CutSheet, true)
-	if !slices.Contains(all, "--endposition=below") ||
-		!slices.Contains(all, "--end_offset=58.0153") {
-		t.Errorf("CutArgs(rollOut) = %v, want a roll-out 20 mm past the paper", all)
-	}
-	// Slot 3 ends at 126.0687 mm.
-	slot, err := s.Slot(3)
-	if err != nil {
-		t.Fatalf("Slot(3): %v", err)
-	}
-	one := CutArgs(testCutConfig(), slot, "cut.svg", "cut.log", CutTest, true)
-	if !slices.Contains(one, "--end_offset=325.7313") {
-		t.Errorf("CutArgs(slot 3, rollOut) = %v, want --end_offset=325.7313", one)
-	}
-	back := CutArgs(testCutConfig(), s, "cut.svg", "cut.log", CutTest, false)
-	if !slices.Contains(back, "--endposition=start") ||
-		slices.ContainsFunc(back, func(a string) bool {
-			return strings.HasPrefix(a, "--end_offset")
-		}) {
-		t.Errorf("CutArgs(no rollOut) = %v, want the mat back at the start", back)
+	// Every cut returns the mat to the front, where it started.
+	for _, mode := range []CutMode{CutSheet, CutDryRun, CutTest} {
+		args := CutArgs(testCutConfig(), testSheet(t), "cut.svg", "cut.log", mode)
+		if !slices.Contains(args, "--endposition=start") ||
+			slices.ContainsFunc(args, func(a string) bool {
+				return strings.HasPrefix(a, "--end_offset")
+			}) {
+			t.Errorf("CutArgs(mode %d) = %v, want the mat back at the start", mode, args)
+		}
 	}
 }
 
@@ -274,12 +261,12 @@ func TestTestCutReverse(t *testing.T) {
 	if !cuts[0].Cut.Reverse {
 		t.Errorf("cut = %+v, want reverse", cuts[0])
 	}
-	args := CutArgs(&cuts[0].Cut, testSheet(t), "cut.svg", "cut.log", CutTest, true)
+	args := CutArgs(&cuts[0].Cut, testSheet(t), "cut.svg", "cut.log", CutTest)
 	if !slices.Contains(args, "--reversetoggle=true") {
 		t.Errorf("CutArgs = %v, want --reversetoggle=true", args)
 	}
 	if slices.Contains(
-		CutArgs(testCutConfig(), testSheet(t), "c.svg", "c.log", CutTest, true),
+		CutArgs(testCutConfig(), testSheet(t), "c.svg", "c.log", CutTest),
 		"--reversetoggle=true",
 	) {
 		t.Error("CutArgs reverses without cut.reverse")
