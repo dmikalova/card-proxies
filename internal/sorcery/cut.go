@@ -300,6 +300,29 @@ func (s *Sheet) Slot(n int) (*Sheet, error) {
 	return &one, nil
 }
 
+// Without returns a copy of the sheet without the card slots in skip, such
+// as slots that are already cut. Slots count from 1, as in Slot.
+func (s *Sheet) Without(skip []int) (*Sheet, error) {
+	drop := make(map[int]bool, len(skip))
+	for _, n := range skip {
+		if n < 1 || n > len(s.Cards) {
+			return nil, fmt.Errorf("slot %d does not exist: use 1 to %d", n, len(s.Cards))
+		}
+		drop[n] = true
+	}
+	rest := *s
+	rest.Cards = nil
+	for i, c := range s.Cards {
+		if !drop[i+1] {
+			rest.Cards = append(rest.Cards, c)
+		}
+	}
+	if len(rest.Cards) == 0 {
+		return nil, errors.New("every slot is skipped: there is nothing to cut")
+	}
+	return &rest, nil
+}
+
 // TestCut is one card slot of a test cut series and its cut settings.
 type TestCut struct {
 	Slot int

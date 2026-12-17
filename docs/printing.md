@@ -22,6 +22,7 @@ me the instructions for running the silhouette cutter" reads this file.
 | Cutting mat          | 12 x 24 in                                               |
 | Cards per sheet      | 16 (4 x 4)                                               |
 | Cut settings         | Depth 7, pressure 22, speed 5, 5 passes, reverse on      |
+| Mark search          | Start x = -5, y = -10, mark thickness 0.5, in `[cut]`    |
 
 The back offset is correct only for this printer, paper, feed and flip. If one
 of them changes, calibrate again (see [Calibrate](#calibrate)).
@@ -198,8 +199,12 @@ finds the registration marks, then cuts one card slot.
    cd ~/Code/github.com/dmikalova/card-proxies && mage sorcery:cutSlot 16
    ```
 
-8. If both cards are correct, cut the rest of the sheet with
-   `mage sorcery:cut`. The cutter cuts slots 1 and 16 again on the same line.
+8. If both cards are correct, cut the rest of the sheet. Skip the slots that
+   are already cut:
+
+   ```bash
+   cd ~/Code/github.com/dmikalova/card-proxies && mage sorcery:cutExcept "1 16"
+   ```
 
 ### Cut a sheet
 
@@ -218,9 +223,11 @@ finds the registration marks, then cuts one card slot.
 5. Eject the mat. Peel the cards off.
 6. Run the cut cards through the laminator again to seal the edges.
 
-If the cutter does not find the registration marks, cover the cards next to
-the marks with light-colored Post-it notes and cut again. Remove the notes
-after the cutter finds the marks and before the cut starts.
+If the cutter does not find the registration marks, turn the cutter off and
+on, load the mat again, and run `mage sorcery:findMarks`. Watch where the
+sensor starts, and change `search_margin_x` or `search_margin_y` in `[cut]`.
+The Post-it notes that Silhouette Studio needs on the cards next to the marks
+are not necessary.
 
 On the first sheet, check the corners and how the backs align with the
 fronts. If the corners or edges show white, change `--extend_edges` or

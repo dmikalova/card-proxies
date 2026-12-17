@@ -163,6 +163,36 @@ func (Sorcery) CutSlot(ctx context.Context, slot int) error {
 	return cut(ctx, sorcery.CutSheet, slot)
 }
 
+// CutExcept finds the registration marks, then cuts every card slot but the
+// ones in skip, such as "1 16" for slots that a sorcery:cutSlot check already
+// cut.
+func (Sorcery) CutExcept(ctx context.Context, skip string) error {
+	var slots []int
+	for _, word := range strings.Fields(skip) {
+		n, err := strconv.Atoi(word)
+		if err != nil {
+			return fmt.Errorf("slot %q is not a number", word)
+		}
+		slots = append(slots, n)
+	}
+	if len(slots) == 0 {
+		return errors.New(`give the slots to skip, such as "1" or "1 16"`)
+	}
+	p, cfg, err := cutConfig()
+	if err != nil {
+		return err
+	}
+	sheet, err := cutSheet(cfg, 0)
+	if err != nil {
+		return err
+	}
+	rest, err := sheet.Without(slots)
+	if err != nil {
+		return err
+	}
+	return sendCut(ctx, cfg.Cut, rest, cutDir(p), "cut-except", sorcery.CutSheet)
+}
+
 // CutDryRun does everything that sorcery:cut does but send the commands to
 // the cutter. Read the commands in cut.log in the run directory. It does not
 // check the registration marks: use sorcery:findMarks for that.

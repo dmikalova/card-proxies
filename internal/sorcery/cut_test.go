@@ -309,3 +309,31 @@ func TestCutArgsMarkSize(t *testing.T) {
 		t.Errorf("CutArgs changed the sheet: mark = %+v", s.Mark)
 	}
 }
+
+func TestSheetWithout(t *testing.T) {
+	s := testSheet(t)
+	rest, err := s.Without([]int{1, 16})
+	if err != nil {
+		t.Fatalf("Without: %v", err)
+	}
+	if len(rest.Cards) != 14 || rest.Cards[0] != s.Cards[1] || rest.Cards[13] != s.Cards[14] {
+		t.Errorf(
+			"Without(1, 16) = %d cards from %+v, want slots 2 to 15",
+			len(rest.Cards),
+			rest.Cards[0],
+		)
+	}
+	if len(s.Cards) != 16 {
+		t.Errorf("Without changed the sheet: %d cards", len(s.Cards))
+	}
+	if _, err := s.Without([]int{17}); err == nil {
+		t.Error("Without accepted slot 17")
+	}
+	all := make([]int, 16)
+	for i := range all {
+		all[i] = i + 1
+	}
+	if _, err := s.Without(all); err == nil {
+		t.Error("Without accepted a skip of every slot")
+	}
+}
