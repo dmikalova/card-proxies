@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -123,7 +124,20 @@ func (Sorcery) PDF(ctx context.Context) error {
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("create_pdf.py: %w", err)
 	}
-	fmt.Printf("\nPrint and cut it, then run mage sorcery:record.\n")
+	if slices.Contains(args, "--only_fronts") {
+		fmt.Printf("\nPrint and cut it, then run mage sorcery:record.\n")
+		return nil
+	}
+	fronts, backs, err := sorcery.SplitPDF(ctx, p, id)
+	if err != nil {
+		return err
+	}
+	fmt.Printf(
+		"\nFor a hand duplex, print all of %s, flip the stack, then print %s.\n"+
+			"Cut it, then run mage sorcery:record.\n",
+		fronts,
+		backs,
+	)
 	return nil
 }
 
@@ -402,6 +416,30 @@ func (Sorcery) Record() error {
 		return err
 	}
 	fmt.Printf("Recorded run %s in %s. Commit it.\n", id, p.Ledger())
+	return nil
+}
+
+// RecordFirst adds the first copies of the newest staged run, in PDF order, to
+// data/sorcery/printed.json. Use it when only some sheets are printed and cut,
+// for example 16 for the first tabloid sheet. Then stage a new run.
+func (Sorcery) RecordFirst(copies int) error {
+	p, err := projectPaths()
+	if err != nil {
+		return err
+	}
+	id, err := sorcery.LatestRun(p)
+	if err != nil {
+		return err
+	}
+	ledgerID, err := sorcery.RecordFirst(p, id, copies)
+	if err != nil {
+		return err
+	}
+	fmt.Printf(
+		"Recorded %s in %s. Commit it, then run mage sorcery:stage.\n",
+		ledgerID,
+		p.Ledger(),
+	)
 	return nil
 }
 

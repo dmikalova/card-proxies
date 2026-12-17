@@ -65,9 +65,11 @@ cd ~/Code/github.com/dmikalova/card-proxies && mage sorcery:pdf
 - The target writes the offset to `data/offset_data.json` in the
   silhouette-card-maker checkout and adds `--load_offset`. The output shows
   `Loaded x offset: 1, y offset: -11`.
-- The PDF is `runs/sorcery/<date-time>/sorcery.pdf`.
-- The pages alternate: odd pages are fronts, even pages are backs. One sheet
-  is two pages.
+- The target writes three PDFs to `runs/sorcery/<date-time>/`:
+  - `sorcery-fronts.pdf`: the front of each sheet.
+  - `sorcery-backs.pdf`: the back of each sheet, in the same sheet order.
+  - `sorcery.pdf`: the fronts and backs in turn, for a printer that can
+    duplex. The hand duplex does not use it.
 
 ## Make the printer preset
 
@@ -86,17 +88,17 @@ Save Current Settings as Preset:
 Caution: print one test sheet and cut it before you print the full run.
 
 1. Write a pencil arrow on the leading short edge of each sheet.
-2. Print the fronts. In Paper Handling, set Sheets to Print to Odd Only.
+2. Print all of `sorcery-fronts.pdf`.
 3. Write the sheet number in pencil in a corner margin of each sheet, outside
    the cards.
 4. Let the ink dry.
 5. Flip each sheet on the long edge, like a book page. Feed the arrow edge
    first again.
-6. Print the backs. Set Sheets to Print to Even Only. Feed the sheets in
-   number order. If the printer stacks them in reverse, set Sheet Order to
-   Reverse.
+6. Print all of `sorcery-backs.pdf`. Feed the sheets in number order, so
+   that sheet 1 gets back page 1. If the printer takes the sheets in reverse,
+   set Sheet Order to Reverse in the print dialog.
 
-For the test sheet, print Range 1 to 1, flip, then Range 2 to 2.
+For a test sheet, print page 1 of each PDF.
 
 ## Laminate
 
@@ -271,6 +273,15 @@ If the back grid lands far off or upside down, the flip is wrong. Feed the
 other short edge first.
 
 ## Record the run
+
+If you cut only some sheets, record their cards, then stage a new run. Give
+the number of copies: 16 for each tabloid sheet, from the first sheet.
+
+```bash
+cd ~/Code/github.com/dmikalova/card-proxies && mage sorcery:recordFirst 16 && mage sorcery:stage && mage sorcery:pdf
+```
+
+Commit `data/sorcery/printed.json`. Do not record the same run again.
 
 Do this after all the sheets are cut:
 

@@ -58,7 +58,8 @@ Commit `data/sorcery/cards.json`. A diff shows the new cards and printings.
 3. Run `mage sorcery:pdf`. It makes `sorcery.pdf` in the run directory.
 4. Print, laminate and cut the cards. See [`docs/printing.md`](docs/printing.md).
 5. Run `mage sorcery:record`, and commit `data/sorcery/printed.json`. The next
-   run skips these cards.
+   run skips these cards. If only the first sheets are cut, run
+   `mage sorcery:recordFirst <copies>` and stage again.
 
 `mage sorcery:run` does steps 2 and 3.
 

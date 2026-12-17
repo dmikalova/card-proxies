@@ -346,6 +346,9 @@ func RecordRun(p Paths, id string) error {
 	if err != nil {
 		return err
 	}
+	if ledger.HasRun(id) {
+		return fmt.Errorf("run %s is already in the ledger, in full or in part", id)
+	}
 	if err := ledger.Record(id, entries); err != nil {
 		return err
 	}
@@ -370,7 +373,7 @@ func PDFArgs(p Paths, id string, cfg *Config) ([]string, error) {
 		"--front_dir_path", filepath.Join(dir, frontDir),
 		"--back_dir_path", filepath.Join(dir, backDir),
 		"--double_sided_dir_path", filepath.Join(dir, doubleSidedDir),
-		"--output_path", filepath.Join(dir, "sorcery.pdf"),
+		"--output_path", p.PDF(id),
 	}
 	if !withBacks {
 		args = append(args, "--only_fronts")

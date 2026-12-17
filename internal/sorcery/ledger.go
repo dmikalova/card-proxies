@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // Ledger is printed.json: every run that was printed and cut.
@@ -79,4 +80,12 @@ func (l *Ledger) Record(id string, entries []Entry) error {
 	}
 	l.Runs = append(l.Runs, run)
 	return nil
+}
+
+// HasRun reports whether the ledger holds a staged run, in full or as the
+// first copies that RecordFirst added.
+func (l *Ledger) HasRun(id string) bool {
+	return slices.ContainsFunc(l.Runs, func(r Run) bool {
+		return r.ID == id || strings.HasPrefix(r.ID, id+"-first-")
+	})
 }
