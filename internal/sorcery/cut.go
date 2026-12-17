@@ -288,6 +288,83 @@ func (s *Sheet) Slot(n int) (*Sheet, error) {
 	return &one, nil
 }
 
+// bottom is the lowest card edge of the sheet, in mm.
+func (s *Sheet) bottom() float64 {
+	var b float64
+	for _, c := range s.Cards {
+		b = math.Max(b, c.Y+c.Height)
+	}
+	return b
+}
+
+// TestCut is one card slot of a test cut series and its cut settings.
+type TestCut struct {
+	Slot int
+	Cut  CutConfig
+	// Changes are the settings that differ from [cut], as given.
+	Changes string
+}
+
+// ParseTestCuts reads a test cut series such as "2:pressure=25,passes=3 3".
+// Each word is a card slot, with optional changes to the [cut] settings
+// after a colon. The settings are depth, pressure, speed and passes.
+func ParseTestCuts(spec string, base *CutConfig) ([]TestCut, error) {
+	words := strings.Fields(spec)
+	if len(words) == 0 {
+		return nil, errors.New(
+			`give one or more card slots, such as "2" or "2:pressure=25 3:depth=8"`,
+		)
+	}
+	var cuts []TestCut
+	seen := map[int]bool{}
+	for _, w := range words {
+		slotText, changes, _ := strings.Cut(w, ":")
+		slot, err := strconv.Atoi(slotText)
+		if err != nil {
+			return nil, fmt.Errorf("%q: the slot %q is not a number", w, slotText)
+		}
+		if seen[slot] {
+			return nil, fmt.Errorf("%q: slot %d is in the series twice", w, slot)
+		}
+		seen[slot] = true
+		tc := TestCut{Slot: slot, Cut: *base, Changes: changes}
+		if err := tc.apply(changes); err != nil {
+			return nil, fmt.Errorf("%q: %w", w, err)
+		}
+		if err := tc.Cut.validate(); err != nil {
+			return nil, fmt.Errorf("%q: %w", w, err)
+		}
+		cuts = append(cuts, tc)
+	}
+	return cuts, nil
+}
+
+func (tc *TestCut) apply(changes string) error {
+	if changes == "" {
+		return nil
+	}
+	for change := range strings.SplitSeq(changes, ",") {
+		key, value, ok := strings.Cut(change, "=")
+		n, err := strconv.Atoi(value)
+		if !ok || err != nil {
+			return fmt.Errorf("%q is not setting=number", change)
+		}
+		switch key {
+		case "depth":
+			tc.Cut.Depth = n
+		case "pressure":
+			tc.Cut.Pressure = n
+		case "speed":
+			tc.Cut.Speed = n
+		case "passes":
+			tc.Cut.Passes = n
+		default:
+			return fmt.Errorf("%q: use depth, pressure, speed or passes", key)
+		}
+	}
+	return nil
+}
+
 // CutSVG draws the sheet's card outlines with rounded corners, one path per
 // card. The SVG is the size of the paper, with 1 user unit to 1 mm.
 func CutSVG(s *Sheet) []byte {
@@ -345,11 +422,29 @@ const (
 	CutTest
 )
 
+// rollOutMargin is how far past the bottom edge of the paper a roll-out
+// feeds the mat, in mm.
+const rollOutMargin = 20.0
+
 // CutArgs gives the inkscape-silhouette sendto_silhouette.py arguments that
 // cut the sheet in svgPath, and write the driver log to logPath.
-func CutArgs(c *CutConfig, s *Sheet, svgPath, logPath string, mode CutMode) []string {
+//
+// If rollOut is true, the cutter feeds the mat until the bottom edge of the
+// paper is out, and keeps the mat in the rollers. Else it returns the mat to
+// where the cut started, so that the next cut uses the same origin.
+func CutArgs(c *CutConfig, s *Sheet, svgPath, logPath string, mode CutMode, rollOut bool) []string {
 	flag := func(name string, v any) string { return fmt.Sprintf("--%s=%v", name, v) }
 	m := s.Mark
+	end := []string{flag("endposition", "start")}
+	if rollOut {
+		// The driver moves to the bottom of the cut, plus end_offset. The
+		// registration origin is the same for the cut and the paper, so the
+		// distance from the cut to the paper edge is the same in both.
+		end = []string{
+			flag("endposition", "below"),
+			flag("end_offset", num(s.Height-s.bottom()+rollOutMargin)),
+		}
+	}
 	args := []string{
 		flag("media", 300), // Custom: use the settings below.
 		flag("cuttingmat", c.Mat),
@@ -362,6 +457,7 @@ func CutArgs(c *CutConfig, s *Sheet, svgPath, logPath string, mode CutMode) []st
 		flag("wait_done", true),
 		flag("logfile", logPath),
 	}
+	args = append(args, end...)
 	if mode == CutTest {
 		return append(args, svgPath)
 	}

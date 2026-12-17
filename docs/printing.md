@@ -120,24 +120,37 @@ to the cutter.
 ### Set the blade
 
 Use a laminated sheet with no registration marks, such as the laminated
-calibration sheet. `mage sorcery:testCut <slot>` cuts one card outline in card
-slot 1 to 16, without registration marks. Slot 1 is at the top left. The
-slots count left to right, then top to bottom.
+calibration sheet. `mage sorcery:testCut "<series>"` cuts card outlines in
+card slots 1 to 16, without registration marks. Slot 1 is at the top left.
+The slots count left to right, then top to bottom.
+
+A series is one or more slots. Each slot can change `depth`, `pressure`,
+`speed` and `passes` from `[cut]`. For example, `"2:pressure=25 3"` cuts slot
+2 with pressure 25, then slot 3 with the `[cut]` settings. The mat goes back
+to the start between slots. After the last slot, the cutter rolls the sheet
+out and keeps the mat in the rollers.
+
+Caution: load the mat again before each series. If a cut rolls the mat out
+and you do not load the mat again, the next cut starts lower on the sheet.
 
 1. Connect the cutter with the USB cable and turn it on.
 2. Put the sheet on the mat at the top left of the grid. Load the mat.
-3. Cut slot 1:
+3. Cut a series, for example:
 
    ```bash
-   cd ~/Code/github.com/dmikalova/card-proxies && mage sorcery:testCut 1
+   cd ~/Code/github.com/dmikalova/card-proxies && mage sorcery:testCut "1 2:pressure=25"
    ```
 
-4. Before you eject the mat, lift a corner of the card and check the cut.
-5. If the cut is not through, increase `pressure` or `passes` in `[cut]`. If
-   the lamination tears or the edge ripples, decrease `pressure`.
-6. Cut the next slot with the new settings: `mage sorcery:testCut 2`, then 3,
-   and so on. Do not move the sheet between cuts.
-7. Stop when a card falls out clean. Record the settings in the table above.
+4. Lift a corner of each card and check the cut.
+5. Change one setting at a time:
+   - If the cut is not through and the edge is clean, add a pass.
+   - If the edge ripples or tears, decrease `pressure`.
+   - If the cut is not through and the edge tears, increase `depth`.
+6. Eject the mat, put it back at the top left of the grid, and load it again.
+   Cut the next series in slots that have no cuts. Do not move the sheet on
+   the mat.
+7. Stop when a card falls out clean. Put the settings in `[cut]` and in the
+   table above.
 
 ### Check the registration
 
@@ -153,6 +166,9 @@ finds the registration marks, then cuts one card slot.
    ```bash
    cd ~/Code/github.com/dmikalova/card-proxies && mage sorcery:cutSlot 1
    ```
+
+   The cutter rolls the sheet out after each cut. Load the mat again before
+   the next cut.
 
 4. Look at the cut card. The cut must follow the printed card edge. Compare
    the border width on the left and right edges, and on the top and bottom
@@ -181,8 +197,9 @@ finds the registration marks, then cuts one card slot.
    cd ~/Code/github.com/dmikalova/card-proxies && mage sorcery:cut
    ```
 
-4. Before you eject the mat, lift a corner and check the cut. If the cut is
-   not through, run `mage sorcery:cut` again.
+4. After the cutter rolls the sheet out, lift a corner and check the cut. If
+   the cut is not through, load the mat again and run `mage sorcery:cut`
+   again. The cutter finds the marks again and cuts on the same lines.
 5. Eject the mat. Peel the cards off.
 6. Run the cut cards through the laminator again to seal the edges.
 

@@ -148,9 +148,9 @@ func (Sorcery) TCGplayer(ctx context.Context) error {
 }
 
 // Cut cuts one printed sheet of the newest staged run. Put the sheet on the
-// mat and load the mat first. The cutter finds the registration marks, then
-// cuts the cards with the [cut] settings in proxies.toml. Run it once for
-// each sheet.
+// mat and load the mat first. The cutter finds the registration marks, cuts
+// the cards with the [cut] settings in proxies.toml, then rolls the sheet
+// out. Run it once for each sheet.
 func (Sorcery) Cut(ctx context.Context) error {
 	return cut(ctx, sorcery.CutSheet, 0)
 }
@@ -168,42 +168,83 @@ func (Sorcery) CutDryRun(ctx context.Context) error {
 	return cut(ctx, sorcery.CutDryRun, 0)
 }
 
-// TestCut cuts card slot 1 to 16 with the [cut] settings, without
-// registration marks, to check the blade settings on a sheet with no marks.
-// Put the sheet at the top left of the mat grid.
-func (Sorcery) TestCut(ctx context.Context, slot int) error {
-	return cut(ctx, sorcery.CutTest, slot)
+// TestCut cuts card slots without registration marks, to check the blade
+// settings on a sheet with no marks, such as "2:pressure=25 3:depth=8". Each
+// slot can change depth, pressure, speed and passes from [cut]. The mat
+// returns to the start between slots, and rolls out after the last one. Put
+// the sheet at the top left of the mat grid.
+func (Sorcery) TestCut(ctx context.Context, series string) error {
+	p, cfg, err := cutConfig()
+	if err != nil {
+		return err
+	}
+	cuts, err := sorcery.ParseTestCuts(series, cfg.Cut)
+	if err != nil {
+		return err
+	}
+	for i, tc := range cuts {
+		sheet, err := cutSheet(cfg, tc.Slot)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("\nSlot %d: depth %d, pressure %d, speed %d, passes %d\n",
+			tc.Slot, tc.Cut.Depth, tc.Cut.Pressure, tc.Cut.Speed, tc.Cut.Passes)
+		name := fmt.Sprintf("test-cut-%d", tc.Slot)
+		last := i == len(cuts)-1
+		if err := sendCut(ctx, &tc.Cut, sheet, p.Runs, name, sorcery.CutTest, last); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
-// cut sends the cut lines to the cutter: all the cards, or only one slot if
-// slot is not 0. A test cut needs no staged run.
+// cut sends the cut lines of the newest run to the cutter: all the cards, or
+// only one slot if slot is not 0.
 func cut(ctx context.Context, mode sorcery.CutMode, slot int) error {
-	p, err := projectPaths()
+	p, cfg, err := cutConfig()
 	if err != nil {
 		return err
-	}
-	cfg, err := sorcery.LoadConfig(p)
-	if err != nil {
-		return err
-	}
-	if cfg.Cut == nil {
-		return fmt.Errorf("add a [cut] table to %s", p.Config())
 	}
 	sheet, err := cutSheet(cfg, slot)
 	if err != nil {
 		return err
 	}
-	dir, name := p.Runs, "test-cut"
-	if mode != sorcery.CutTest {
-		id, err := sorcery.LatestRun(p)
-		if err != nil {
-			return err
-		}
-		dir, name = p.Run(id), "cut"
+	id, err := sorcery.LatestRun(p)
+	if err != nil {
+		return err
 	}
-	if slot != 0 && mode != sorcery.CutTest {
+	name := "cut"
+	if slot != 0 {
 		name = fmt.Sprintf("cut-slot-%d", slot)
 	}
+	return sendCut(ctx, cfg.Cut, sheet, p.Run(id), name, mode, true)
+}
+
+func cutConfig() (sorcery.Paths, *sorcery.Config, error) {
+	p, err := projectPaths()
+	if err != nil {
+		return p, nil, err
+	}
+	cfg, err := sorcery.LoadConfig(p)
+	if err != nil {
+		return p, nil, err
+	}
+	if cfg.Cut == nil {
+		return p, nil, fmt.Errorf("add a [cut] table to %s", p.Config())
+	}
+	return p, cfg, nil
+}
+
+// sendCut writes the sheet to dir/name.svg and sends it to the cutter, with
+// the driver log in dir/name.log.
+func sendCut(
+	ctx context.Context,
+	c *sorcery.CutConfig,
+	sheet *sorcery.Sheet,
+	dir, name string,
+	mode sorcery.CutMode,
+	rollOut bool,
+) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return fmt.Errorf("make %s: %w", dir, err)
 	}
@@ -215,7 +256,7 @@ func cut(ctx context.Context, mode sorcery.CutMode, slot int) error {
 	if err != nil {
 		return err
 	}
-	args := sorcery.CutArgs(cfg.Cut, sheet, svg, filepath.Join(dir, name+".log"), mode)
+	args := sorcery.CutArgs(c, sheet, svg, filepath.Join(dir, name+".log"), mode, rollOut)
 	cmd := exec.CommandContext(ctx, python, append([]string{"sendto_silhouette.py"}, args...)...)
 	cmd.Dir = driver
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr

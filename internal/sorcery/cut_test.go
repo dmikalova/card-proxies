@@ -106,7 +106,7 @@ func testCutConfig() *CutConfig {
 }
 
 func TestCutArgs(t *testing.T) {
-	args := CutArgs(testCutConfig(), testSheet(t), "cut.svg", "cut.log", CutSheet)
+	args := CutArgs(testCutConfig(), testSheet(t), "cut.svg", "cut.log", CutSheet, true)
 	for _, want := range []string{
 		"--media=300", "--cuttingmat=cameo_12x24", "--tool=autoblade", "--depth=7",
 		"--pressure=30", "--speed=5", "--multipass=2", "--x_off=0.5", "--y_off=0",
@@ -127,11 +127,11 @@ func TestCutArgs(t *testing.T) {
 }
 
 func TestCutArgsModes(t *testing.T) {
-	dry := CutArgs(testCutConfig(), testSheet(t), "cut.svg", "cut.log", CutDryRun)
+	dry := CutArgs(testCutConfig(), testSheet(t), "cut.svg", "cut.log", CutDryRun, true)
 	if !slices.Contains(dry, "--dry_run=true") {
 		t.Errorf("CutArgs(CutDryRun) = %v, want --dry_run=true", dry)
 	}
-	test := CutArgs(testCutConfig(), testSheet(t), "cut.svg", "cut.log", CutTest)
+	test := CutArgs(testCutConfig(), testSheet(t), "cut.svg", "cut.log", CutTest, false)
 	if slices.Contains(test, "--regmark=true") || slices.Contains(test, "--testcut=true") {
 		t.Errorf("CutArgs(CutTest) = %v, want the SVG cut without marks", test)
 	}
@@ -207,6 +207,61 @@ func TestSheetSlot(t *testing.T) {
 	for _, n := range []int{0, 17} {
 		if _, err := s.Slot(n); err == nil {
 			t.Errorf("Slot(%d) accepted a slot that does not exist", n)
+		}
+	}
+}
+
+func TestCutArgsEnd(t *testing.T) {
+	s := testSheet(t)
+	// The last card ends at 393.7847 mm. The paper ends at 431.8 mm.
+	all := CutArgs(testCutConfig(), s, "cut.svg", "cut.log", CutSheet, true)
+	if !slices.Contains(all, "--endposition=below") ||
+		!slices.Contains(all, "--end_offset=58.0153") {
+		t.Errorf("CutArgs(rollOut) = %v, want a roll-out 20 mm past the paper", all)
+	}
+	// Slot 3 ends at 126.0687 mm.
+	slot, err := s.Slot(3)
+	if err != nil {
+		t.Fatalf("Slot(3): %v", err)
+	}
+	one := CutArgs(testCutConfig(), slot, "cut.svg", "cut.log", CutTest, true)
+	if !slices.Contains(one, "--end_offset=325.7313") {
+		t.Errorf("CutArgs(slot 3, rollOut) = %v, want --end_offset=325.7313", one)
+	}
+	back := CutArgs(testCutConfig(), s, "cut.svg", "cut.log", CutTest, false)
+	if !slices.Contains(back, "--endposition=start") ||
+		slices.ContainsFunc(back, func(a string) bool {
+			return strings.HasPrefix(a, "--end_offset")
+		}) {
+		t.Errorf("CutArgs(no rollOut) = %v, want the mat back at the start", back)
+	}
+}
+
+func TestParseTestCuts(t *testing.T) {
+	base := testCutConfig()
+	cuts, err := ParseTestCuts("2:pressure=25,passes=4 3", base)
+	if err != nil {
+		t.Fatalf("ParseTestCuts: %v", err)
+	}
+	if len(cuts) != 2 {
+		t.Fatalf("ParseTestCuts = %+v, want 2 cuts", cuts)
+	}
+	if c := cuts[0]; c.Slot != 2 || c.Cut.Pressure != 25 || c.Cut.Passes != 4 ||
+		c.Cut.Depth != base.Depth {
+		t.Errorf("cut 0 = %+v, want slot 2 with pressure 25 and 4 passes", c)
+	}
+	if c := cuts[1]; c.Slot != 3 || c.Cut != *base {
+		t.Errorf("cut 1 = %+v, want slot 3 with the [cut] settings", c)
+	}
+	if base.Pressure != 30 {
+		t.Errorf("ParseTestCuts changed the base settings: %+v", base)
+	}
+}
+
+func TestParseTestCutsRejects(t *testing.T) {
+	for _, spec := range []string{"", "x", "2 2", "2:force=3", "2:pressure", "2:pressure=0"} {
+		if _, err := ParseTestCuts(spec, testCutConfig()); err == nil {
+			t.Errorf("ParseTestCuts accepted %q", spec)
 		}
 	}
 }
