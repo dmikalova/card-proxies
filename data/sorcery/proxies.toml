@@ -56,7 +56,7 @@ tool = "autoblade"
 # mage sorcery:testCut on a laminated scrap before you cut a sheet.
 # AutoBlade depth 0 to 10, pressure 1 to 40, speed 1 to 30, passes 1 to 8.
 depth = 7
-pressure = 30
+pressure = 25
 speed = 5
 passes = 3
 # Move the cut against the print, in mm: + x moves right, + y moves down.
