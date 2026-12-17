@@ -265,3 +265,23 @@ func TestParseTestCutsRejects(t *testing.T) {
 		}
 	}
 }
+
+func TestTestCutReverse(t *testing.T) {
+	cuts, err := ParseTestCuts("7:reverse=1", testCutConfig())
+	if err != nil {
+		t.Fatalf("ParseTestCuts: %v", err)
+	}
+	if !cuts[0].Cut.Reverse {
+		t.Errorf("cut = %+v, want reverse", cuts[0])
+	}
+	args := CutArgs(&cuts[0].Cut, testSheet(t), "cut.svg", "cut.log", CutTest, true)
+	if !slices.Contains(args, "--reversetoggle=true") {
+		t.Errorf("CutArgs = %v, want --reversetoggle=true", args)
+	}
+	if slices.Contains(
+		CutArgs(testCutConfig(), testSheet(t), "c.svg", "c.log", CutTest, true),
+		"--reversetoggle=true",
+	) {
+		t.Error("CutArgs reverses without cut.reverse")
+	}
+}

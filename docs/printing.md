@@ -124,21 +124,24 @@ calibration sheet. `mage sorcery:testCut "<series>"` cuts card outlines in
 card slots 1 to 16, without registration marks. Slot 1 is at the top left.
 The slots count left to right, then top to bottom.
 
-A series is one or more slots. Each slot can change `depth`, `pressure`,
-`speed` and `passes` from `[cut]`. For example, `"2:pressure=25 3"` cuts slot
-2 with pressure 25, then slot 3 with the `[cut]` settings. The mat goes back
-to the start between slots. After the last slot, the cutter rolls the sheet
-out and keeps the mat in the rollers.
+Cut one slot at a time. The slot can change `depth`, `pressure`, `speed`,
+`passes` and `reverse` (1 or 0) from `[cut]`. For example, `"7:passes=6"`
+cuts slot 7 with 6 passes. After the cut, the cutter rolls the sheet out and
+keeps the mat in the rollers.
 
-Caution: load the mat again before each series. If a cut rolls the mat out
+A series of slots, such as `"2:pressure=25 3"`, also works, but the second
+cut did not come out right in the first tests. A depth change between two
+slots makes the AutoBlade reset its depth.
+
+Caution: load the mat again before each cut. If a cut rolls the mat out
 and you do not load the mat again, the next cut starts lower on the sheet.
 
 1. Connect the cutter with the USB cable and turn it on.
 2. Put the sheet on the mat at the top left of the grid. Load the mat.
-3. Cut a series, for example:
+3. Cut a slot, for example:
 
    ```bash
-   cd ~/Code/github.com/dmikalova/card-proxies && mage sorcery:testCut "1 2:pressure=25"
+   cd ~/Code/github.com/dmikalova/card-proxies && mage sorcery:testCut "1"
    ```
 
 4. Lift a corner of each card and check the cut.
@@ -146,8 +149,9 @@ and you do not load the mat again, the next cut starts lower on the sheet.
    - If the cut is not through and the edge is clean, add a pass.
    - If the edge ripples or tears, decrease `pressure`.
    - If the cut is not through and the edge tears, increase `depth`.
+   - If one edge is not through on each card, set `reverse=1`.
 6. Eject the mat, put it back at the top left of the grid, and load it again.
-   Cut the next series in slots that have no cuts. Do not move the sheet on
+   Cut the next slot that has no cuts. Do not move the sheet on
    the mat.
 7. Stop when a card falls out clean. Put the settings in `[cut]` and in the
    table above.

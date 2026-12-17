@@ -29,6 +29,9 @@ type CutConfig struct {
 	Speed int `toml:"speed"`
 	// Passes is the number of times to cut each line, 1 to 8.
 	Passes int `toml:"passes"`
+	// Reverse cuts every second pass in the other direction, so that each
+	// edge is cut both ways.
+	Reverse bool `toml:"reverse"`
 	// XOffset and YOffset move the cut against the print, in mm. A positive
 	// X moves the cut right and a positive Y moves it down.
 	XOffset float64 `toml:"x_offset"`
@@ -307,7 +310,8 @@ type TestCut struct {
 
 // ParseTestCuts reads a test cut series such as "2:pressure=25,passes=3 3".
 // Each word is a card slot, with optional changes to the [cut] settings
-// after a colon. The settings are depth, pressure, speed and passes.
+// after a colon. The settings are depth, pressure, speed, passes, and
+// reverse as 1 or 0.
 func ParseTestCuts(spec string, base *CutConfig) ([]TestCut, error) {
 	words := strings.Fields(spec)
 	if len(words) == 0 {
@@ -358,8 +362,10 @@ func (tc *TestCut) apply(changes string) error {
 			tc.Cut.Speed = n
 		case "passes":
 			tc.Cut.Passes = n
+		case "reverse":
+			tc.Cut.Reverse = n != 0
 		default:
-			return fmt.Errorf("%q: use depth, pressure, speed or passes", key)
+			return fmt.Errorf("%q: use depth, pressure, speed, passes or reverse", key)
 		}
 	}
 	return nil
@@ -453,6 +459,7 @@ func CutArgs(c *CutConfig, s *Sheet, svgPath, logPath string, mode CutMode, roll
 		flag("pressure", c.Pressure),
 		flag("speed", c.Speed),
 		flag("multipass", c.Passes),
+		flag("reversetoggle", c.Reverse),
 		flag("preview", false),
 		flag("wait_done", true),
 		flag("logfile", logPath),
