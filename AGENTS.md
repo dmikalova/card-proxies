@@ -10,6 +10,10 @@ instructions for running the silhouette cutter", give the steps in
 `docs/printing.md`. Keep its equipment table current when the user gives a new
 setting.
 
+Before you change the cut settings, the mark search or the cutter driver, read
+`docs/cutter.md`. After each cut test or cut sheet, add the result to its
+tables, and keep `[cut]` in `proxies.toml` the same as the newest sheet row.
+
 ## Validating
 
 Run `mage ci:fix && mage ci:check` before calling work done. It must print

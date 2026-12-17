@@ -118,6 +118,9 @@ the `[cut]` settings in `data/sorcery/proxies.toml`. The driver log is
 Caution: close Silhouette Studio before you cut. It keeps the USB connection
 to the cutter.
 
+The reasons for the cut settings and the mark search, and the test results,
+are in `docs/cutter.md`.
+
 ### Set the blade
 
 Use a laminated sheet with no registration marks, such as the laminated
