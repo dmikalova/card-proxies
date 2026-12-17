@@ -42,10 +42,11 @@ of them changes, calibrate again (see [Calibrate](#calibrate)).
    `~/Code/github.com/fablabnbg/inkscape-silhouette`, check out the
    `regmark-size` branch, and make its `venv`. The branch sends the size of
    the printed registration marks to the cutter. Use `main` after upstream
-   merges it:
+   merges it. Do not install inkex from PyPI: it needs cairo to build. The
+   driver uses the inkex in Inkscape.app, so install Inkscape too:
 
    ```bash
-   cd ~/Code/github.com/fablabnbg/inkscape-silhouette && git checkout regmark-size && python3 -m venv venv && venv/bin/pip install -r requirements.txt inkex
+   cd ~/Code/github.com/fablabnbg/inkscape-silhouette && git checkout regmark-size && python3 -m venv venv && venv/bin/pip install -r requirements.txt Pillow typing_extensions pytest
    ```
 
 5. Stage the run again. The `runs/` and `cache/` directories are not in git:
