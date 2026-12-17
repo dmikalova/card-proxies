@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -147,7 +148,7 @@ func (Sorcery) TCGplayer(ctx context.Context) error {
 	return nil
 }
 
-// Cut cuts one printed sheet of the newest staged run. Put the sheet on the
+// Cut cuts one printed sheet. Put the sheet on the
 // mat and load the mat first. The cutter finds the registration marks, cuts
 // the cards with the [cut] settings in proxies.toml, then returns the mat to
 // the front. Run it once for each sheet.
@@ -163,7 +164,8 @@ func (Sorcery) CutSlot(ctx context.Context, slot int) error {
 }
 
 // CutDryRun does everything that sorcery:cut does but send the commands to
-// the cutter. Read the commands in cut.log in the run directory.
+// the cutter. Read the commands in cut.log in the run directory. It does not
+// check the registration marks: use sorcery:findMarks for that.
 func (Sorcery) CutDryRun(ctx context.Context) error {
 	return cut(ctx, sorcery.CutDryRun, 0)
 }
@@ -197,8 +199,28 @@ func (Sorcery) TestCut(ctx context.Context, series string) error {
 	return nil
 }
 
-// cut sends the cut lines of the newest run to the cutter: all the cards, or
-// only one slot if slot is not 0.
+// FindMarks sends a cut with no cut lines: the cutter looks for the
+// registration marks, then stops. The blade does not touch the sheet. Use it
+// to check that the cutter finds the marks of a printed sheet.
+func (Sorcery) FindMarks(ctx context.Context) error {
+	p, cfg, err := cutConfig()
+	if err != nil {
+		return err
+	}
+	sheet, err := cutSheet(cfg, 0)
+	if err != nil {
+		return err
+	}
+	empty := *sheet
+	empty.Cards = nil
+	fmt.Printf("Looking for %d registration marks. "+
+		"The driver says \"empty page?\" when it finds them, because there is nothing to cut.\n",
+		cfg.Cut.Registration)
+	return sendCut(ctx, cfg.Cut, &empty, cutDir(p), "find-marks", sorcery.CutSheet)
+}
+
+// cut sends the cut lines to the cutter: all the cards, or only one slot if
+// slot is not 0.
 func cut(ctx context.Context, mode sorcery.CutMode, slot int) error {
 	p, cfg, err := cutConfig()
 	if err != nil {
@@ -208,16 +230,26 @@ func cut(ctx context.Context, mode sorcery.CutMode, slot int) error {
 	if err != nil {
 		return err
 	}
-	id, err := sorcery.LatestRun(p)
-	if err != nil {
-		return err
-	}
 	name := "cut"
 	if slot != 0 {
 		name = fmt.Sprintf("cut-slot-%d", slot)
 	}
-	return sendCut(ctx, cfg.Cut, sheet, p.Run(id), name, mode)
+	return sendCut(ctx, cfg.Cut, sheet, cutDir(p), name, mode)
 }
+
+// cutDir is where a cut writes its SVG and log: the newest run, or the runs
+// directory if there is no run. The cut lines come from the layout, not the
+// run, so a sheet from a deleted run can still be cut.
+func cutDir(p sorcery.Paths) string {
+	if id, err := sorcery.LatestRun(p); err == nil {
+		return p.Run(id)
+	}
+	return p.Runs
+}
+
+// registrationEnv overrides cut.registration for one command, such as for a
+// sheet that was printed with the other pattern.
+const registrationEnv = "SORCERY_REGISTRATION"
 
 func cutConfig() (sorcery.Paths, *sorcery.Config, error) {
 	p, err := projectPaths()
@@ -230,6 +262,15 @@ func cutConfig() (sorcery.Paths, *sorcery.Config, error) {
 	}
 	if cfg.Cut == nil {
 		return p, nil, fmt.Errorf("add a [cut] table to %s", p.Config())
+	}
+	if v := os.Getenv(registrationEnv); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || (n != 3 && n != 4) {
+			return p, nil, fmt.Errorf("%s is %q: use 3 or 4", registrationEnv, v)
+		}
+		fmt.Printf("%s=%d: looking for %d registration marks, not %d.\n",
+			registrationEnv, n, n, cfg.Cut.Registration)
+		cfg.Cut.Registration = n
 	}
 	return p, cfg, nil
 }

@@ -162,26 +162,40 @@ finds the registration marks, then cuts one card slot.
    [Laminate](#laminate)).
 2. Put the sheet on the mat at the top left of the grid, front side up. Load
    the mat.
-3. Cut the top left card:
+   If the sheet has the other registration pattern than `cut.registration`,
+   put `SORCERY_REGISTRATION=3` or `SORCERY_REGISTRATION=4` before each
+   `mage` command below.
+3. Make sure that the cutter finds the marks. The blade does not touch the
+   sheet:
+
+   ```bash
+   cd ~/Code/github.com/dmikalova/card-proxies && mage sorcery:findMarks
+   ```
+
+   The driver says `empty page?` when it finds the marks, because there is
+   nothing to cut. If it says `Couldn't find registration marks`, see
+   [Cut a sheet](#cut-a-sheet). `mage sorcery:cutDryRun` does not check the
+   marks: it does not talk to the cutter.
+4. Cut the top left card:
 
    ```bash
    cd ~/Code/github.com/dmikalova/card-proxies && mage sorcery:cutSlot 1
    ```
 
-4. Look at the cut card. The cut must follow the printed card edge. Compare
+5. Look at the cut card. The cut must follow the printed card edge. Compare
    the border width on the left and right edges, and on the top and bottom
    edges.
-5. If the cut is shifted, set `x_offset` and `y_offset` in `[cut]` to half the
+6. If the cut is shifted, set `x_offset` and `y_offset` in `[cut]` to half the
    difference, in mm. A positive x moves the cut right. A positive y moves it
    down. Then cut the next slot to check again.
-6. Cut the bottom right card. It shows a rotation or scale error that the top
+7. Cut the bottom right card. It shows a rotation or scale error that the top
    left card does not show:
 
    ```bash
    cd ~/Code/github.com/dmikalova/card-proxies && mage sorcery:cutSlot 16
    ```
 
-7. If both cards are correct, cut the rest of the sheet with
+8. If both cards are correct, cut the rest of the sheet with
    `mage sorcery:cut`. The cutter cuts slots 1 and 16 again on the same line.
 
 ### Cut a sheet
