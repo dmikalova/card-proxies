@@ -56,10 +56,11 @@ tool = "autoblade"
 # clean on all edges. Check them with mage sorcery:testCut after a change
 # of blade, mat or card stock.
 # Sheet 1 (5 passes): the bottom edges of the bottom left cards did not cut
-# through. Step one setting for each sheet until a sheet cuts clean.
+# through. The laminate did not curl. Sheet 2: 6 passes and pressure 23.
+# Step one setting for each sheet until a sheet cuts clean.
 # AutoBlade depth 0 to 10, pressure 1 to 40, speed 1 to 30, passes 1 to 8.
 depth = 7
-pressure = 22
+pressure = 23
 speed = 5
 passes = 6
 # Cut every second pass in the other direction, so that each edge is cut

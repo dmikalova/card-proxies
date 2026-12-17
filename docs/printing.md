@@ -21,7 +21,7 @@ me the instructions for running the silhouette cutter" reads this file.
 | Registration marks   | 4 corner L marks, `cut.registration` in `proxies.toml`   |
 | Cutting mat          | 12 x 24 in                                               |
 | Cards per sheet      | 16 (4 x 4)                                               |
-| Cut settings         | Depth 7, pressure 22, speed 5, 6 passes, reverse on      |
+| Cut settings         | Depth 7, pressure 23, speed 5, 6 passes, reverse on      |
 | Mark search          | Start x = -5, y = -10, mark thickness 0.5, in `[cut]`    |
 
 The back offset is correct only for this printer, paper, feed and flip. If one
