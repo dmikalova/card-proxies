@@ -172,9 +172,12 @@ finds the registration marks, then cuts one card slot.
    cd ~/Code/github.com/dmikalova/card-proxies && mage sorcery:findMarks
    ```
 
-   The driver says `empty page?` when it finds the marks, because there is
-   nothing to cut. If it says `Couldn't find registration marks`, see
-   [Cut a sheet](#cut-a-sheet). `mage sorcery:cutDryRun` does not check the
+   If the cutter finds the marks, the driver ends with `done` and a bbox of 0
+   points, because there is nothing to cut. If it says
+   `Couldn't find registration marks`, turn the cutter off and on, load the
+   mat again, and change `search_margin_x` or `search_margin_y` in `[cut]`.
+   Watch where the sensor starts: it must start on white paper just before
+   the top left mark. `mage sorcery:cutDryRun` does not check the
    marks: it does not talk to the cutter.
 4. Cut the top left card:
 

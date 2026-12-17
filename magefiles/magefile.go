@@ -214,7 +214,7 @@ func (Sorcery) FindMarks(ctx context.Context) error {
 	empty := *sheet
 	empty.Cards = nil
 	fmt.Printf("Looking for %d registration marks. "+
-		"The driver says \"empty page?\" when it finds them, because there is nothing to cut.\n",
+		"If it finds them, the driver ends with \"done\" and a bbox of 0 points, because there is nothing to cut.\n",
 		cfg.Cut.Registration)
 	return sendCut(ctx, cfg.Cut, &empty, cutDir(p), "find-marks", sorcery.CutSheet)
 }
