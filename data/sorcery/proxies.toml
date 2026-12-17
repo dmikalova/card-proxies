@@ -63,9 +63,10 @@ passes = 5
 # Cut every second pass in the other direction, so that each edge is cut
 # both ways.
 reverse = true
-# Start the mark search this far above and left of the first mark, in mm. The
-# driver default, 10, starts the search on the mat, off the paper.
-search_margin = 0.0
+# Start the mark search this far above and left of the first mark, in mm. A
+# negative value starts it below and right of the mark, further on the paper.
+# The driver default, 10, and 0 both started the search on the mat.
+search_margin = -20.0
 # Move the cut against the print, in mm: + x moves right, + y moves down.
 x_offset = 0.0
 y_offset = 0.0
