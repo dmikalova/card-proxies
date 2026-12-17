@@ -132,8 +132,8 @@ func TestCutArgsModes(t *testing.T) {
 		t.Errorf("CutArgs(CutDryRun) = %v, want --dry_run=true", dry)
 	}
 	test := CutArgs(testCutConfig(), testSheet(t), "cut.svg", "cut.log", CutTest)
-	if !slices.Contains(test, "--testcut=true") || slices.Contains(test, "--regmark=true") {
-		t.Errorf("CutArgs(CutTest) = %v, want a test cut without marks", test)
+	if slices.Contains(test, "--regmark=true") || slices.Contains(test, "--testcut=true") {
+		t.Errorf("CutArgs(CutTest) = %v, want the SVG cut without marks", test)
 	}
 }
 
@@ -192,5 +192,21 @@ func TestPDFArgsRegistration(t *testing.T) {
 	i := slices.Index(args, "--registration")
 	if i < 0 || i+1 >= len(args) || args[i+1] != "4" {
 		t.Errorf("PDFArgs = %v, want --registration 4", args)
+	}
+}
+
+func TestSheetSlot(t *testing.T) {
+	s := testSheet(t)
+	one, err := s.Slot(16)
+	if err != nil {
+		t.Fatalf("Slot(16): %v", err)
+	}
+	if len(one.Cards) != 1 || one.Cards[0] != s.Cards[15] || len(s.Cards) != 16 {
+		t.Errorf("Slot(16) = %+v, want only the last card, and the sheet unchanged", one.Cards)
+	}
+	for _, n := range []int{0, 17} {
+		if _, err := s.Slot(n); err == nil {
+			t.Errorf("Slot(%d) accepted a slot that does not exist", n)
+		}
 	}
 }

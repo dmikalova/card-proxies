@@ -46,7 +46,7 @@ of them changes, calibrate again (see [Calibrate](#calibrate)).
    driver uses the inkex in Inkscape.app, so install Inkscape too:
 
    ```bash
-   cd ~/Code/github.com/fablabnbg/inkscape-silhouette && git checkout regmark-size && python3 -m venv venv && venv/bin/pip install -r requirements.txt Pillow typing_extensions pytest
+   cd ~/Code/github.com/fablabnbg/inkscape-silhouette && git checkout regmark-size && python3 -m venv venv && venv/bin/pip install -r requirements.txt libusb1 Pillow typing_extensions pytest
    ```
 
 5. Stage the run again. The `runs/` and `cache/` directories are not in git:
@@ -117,27 +117,58 @@ the `[cut]` settings in `data/sorcery/proxies.toml`. The driver log is
 Caution: close Silhouette Studio before you cut. It keeps the USB connection
 to the cutter.
 
-### Before the first cut
+### Set the blade
+
+Use a laminated sheet with no registration marks, such as the laminated
+calibration sheet. `mage sorcery:testCut <slot>` cuts one card outline in card
+slot 1 to 16, without registration marks. Slot 1 is at the top left. The
+slots count left to right, then top to bottom.
 
 1. Connect the cutter with the USB cable and turn it on.
-2. Do a dry run. It sends nothing to the cutter:
+2. Put the sheet on the mat at the top left of the grid. Load the mat.
+3. Cut slot 1:
 
    ```bash
-   cd ~/Code/github.com/dmikalova/card-proxies && mage sorcery:cutDryRun
+   cd ~/Code/github.com/dmikalova/card-proxies && mage sorcery:testCut 1
    ```
 
-3. Open `cut.svg` in a browser. Make sure that it shows 16 cards, 4 x 4.
-4. Put a laminated scrap of card stock at the top left of the mat, and load
+4. Before you eject the mat, lift a corner of the card and check the cut.
+5. If the cut is not through, increase `pressure` or `passes` in `[cut]`. If
+   the lamination tears or the edge ripples, decrease `pressure`.
+6. Cut the next slot with the new settings: `mage sorcery:testCut 2`, then 3,
+   and so on. Do not move the sheet between cuts.
+7. Stop when a card falls out clean. Record the settings in the table above.
+
+### Check the registration
+
+Do this on the first printed sheet of a run. `mage sorcery:cutSlot <slot>`
+finds the registration marks, then cuts one card slot.
+
+1. Make the PDF, print one sheet and laminate it (see [Print](#print) and
+   [Laminate](#laminate)).
+2. Put the sheet on the mat at the top left of the grid, front side up. Load
    the mat.
-5. Cut a 10 mm test square. It uses no registration marks:
+3. Cut the top left card:
 
    ```bash
-   cd ~/Code/github.com/dmikalova/card-proxies && mage sorcery:testCut
+   cd ~/Code/github.com/dmikalova/card-proxies && mage sorcery:cutSlot 1
    ```
 
-6. Peel the square. If the cut is not through, increase `pressure` or
-   `passes` in `[cut]`. If the lamination tears or the edge ripples, decrease
-   `pressure`. Cut again until the square comes out clean.
+4. Look at the cut card. The cut must follow the printed card edge. Compare
+   the border width on the left and right edges, and on the top and bottom
+   edges.
+5. If the cut is shifted, set `x_offset` and `y_offset` in `[cut]` to half the
+   difference, in mm. A positive x moves the cut right. A positive y moves it
+   down. Then cut the next slot to check again.
+6. Cut the bottom right card. It shows a rotation or scale error that the top
+   left card does not show:
+
+   ```bash
+   cd ~/Code/github.com/dmikalova/card-proxies && mage sorcery:cutSlot 16
+   ```
+
+7. If both cards are correct, cut the rest of the sheet with
+   `mage sorcery:cut`. The cutter cuts slots 1 and 16 again on the same line.
 
 ### Cut a sheet
 
@@ -159,15 +190,9 @@ If the cutter does not find the registration marks, cover the cards next to
 the marks with light-colored Post-it notes and cut again. Remove the notes
 after the cutter finds the marks and before the cut starts.
 
-On the test sheet, check the cut edges, the corners, and how the backs align
-with the fronts:
-
-- If the cut is shifted against the print, set `x_offset` and `y_offset` in
-  `[cut]`, in mm. A positive x moves the cut right. A positive y moves it down.
-- If the corners or edges show white, change `--extend_edges` or
-  `--extend_corners` in `proxies.toml` and run `mage sorcery:pdf` again.
-
-When a sheet cuts clean, update the cut settings row of the table above.
+On the first sheet, check the corners and how the backs align with the
+fronts. If the corners or edges show white, change `--extend_edges` or
+`--extend_corners` in `proxies.toml` and run `mage sorcery:pdf` again.
 
 ### Cut with Silhouette Studio
 

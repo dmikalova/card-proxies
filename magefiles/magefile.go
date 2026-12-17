@@ -152,23 +152,32 @@ func (Sorcery) TCGplayer(ctx context.Context) error {
 // cuts the cards with the [cut] settings in proxies.toml. Run it once for
 // each sheet.
 func (Sorcery) Cut(ctx context.Context) error {
-	return cut(ctx, sorcery.CutSheet)
+	return cut(ctx, sorcery.CutSheet, 0)
+}
+
+// CutSlot finds the registration marks, then cuts only card slot 1 to 16 of
+// the sheet, to check that the cut lines up with the print. Slot 1 is at the
+// top left; slots count left to right, then top to bottom.
+func (Sorcery) CutSlot(ctx context.Context, slot int) error {
+	return cut(ctx, sorcery.CutSheet, slot)
 }
 
 // CutDryRun does everything that sorcery:cut does but send the commands to
 // the cutter. Read the commands in cut.log in the run directory.
 func (Sorcery) CutDryRun(ctx context.Context) error {
-	return cut(ctx, sorcery.CutDryRun)
+	return cut(ctx, sorcery.CutDryRun, 0)
 }
 
-// TestCut cuts a 10 mm square at the top left corner of the mat with the
-// [cut] settings, without registration marks. Use a scrap of laminated card
-// stock to check the blade settings.
-func (Sorcery) TestCut(ctx context.Context) error {
-	return cut(ctx, sorcery.CutTest)
+// TestCut cuts card slot 1 to 16 with the [cut] settings, without
+// registration marks, to check the blade settings on a sheet with no marks.
+// Put the sheet at the top left of the mat grid.
+func (Sorcery) TestCut(ctx context.Context, slot int) error {
+	return cut(ctx, sorcery.CutTest, slot)
 }
 
-func cut(ctx context.Context, mode sorcery.CutMode) error {
+// cut sends the cut lines to the cutter: all the cards, or only one slot if
+// slot is not 0. A test cut needs no staged run.
+func cut(ctx context.Context, mode sorcery.CutMode, slot int) error {
 	p, err := projectPaths()
 	if err != nil {
 		return err
@@ -180,25 +189,25 @@ func cut(ctx context.Context, mode sorcery.CutMode) error {
 	if cfg.Cut == nil {
 		return fmt.Errorf("add a [cut] table to %s", p.Config())
 	}
-	id, err := sorcery.LatestRun(p)
+	sheet, err := cutSheet(cfg, slot)
 	if err != nil {
 		return err
 	}
-	scm, _, err := silhouetteCardMaker()
-	if err != nil {
-		return err
+	dir, name := p.Runs, "test-cut"
+	if mode != sorcery.CutTest {
+		id, err := sorcery.LatestRun(p)
+		if err != nil {
+			return err
+		}
+		dir, name = p.Run(id), "cut"
 	}
-	layouts, err := os.ReadFile(filepath.Join(scm, "assets", "layouts.json"))
-	if err != nil {
-		return fmt.Errorf("read the silhouette-card-maker layouts: %w", err)
+	if slot != 0 && mode != sorcery.CutTest {
+		name = fmt.Sprintf("cut-slot-%d", slot)
 	}
-	paper, card := sorcery.PDFSizes(cfg.PDF.Args)
-	sheet, err := sorcery.LayoutSheet(layouts, paper, card)
-	if err != nil {
-		return err
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return fmt.Errorf("make %s: %w", dir, err)
 	}
-	dir := p.Run(id)
-	svg := filepath.Join(dir, "cut.svg")
+	svg := filepath.Join(dir, name+".svg")
 	if err := os.WriteFile(svg, sorcery.CutSVG(sheet), 0o644); err != nil {
 		return fmt.Errorf("write the cut lines: %w", err)
 	}
@@ -206,7 +215,7 @@ func cut(ctx context.Context, mode sorcery.CutMode) error {
 	if err != nil {
 		return err
 	}
-	args := sorcery.CutArgs(cfg.Cut, sheet, svg, filepath.Join(dir, "cut.log"), mode)
+	args := sorcery.CutArgs(cfg.Cut, sheet, svg, filepath.Join(dir, name+".log"), mode)
 	cmd := exec.CommandContext(ctx, python, append([]string{"sendto_silhouette.py"}, args...)...)
 	cmd.Dir = driver
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
@@ -215,6 +224,25 @@ func cut(ctx context.Context, mode sorcery.CutMode) error {
 		return fmt.Errorf("sendto_silhouette.py: %w", err)
 	}
 	return nil
+}
+
+// cutSheet lays out the sheet of the PDF flags from the silhouette-card-maker
+// layouts: all the cards, or only one slot if slot is not 0.
+func cutSheet(cfg *sorcery.Config, slot int) (*sorcery.Sheet, error) {
+	scm, _, err := silhouetteCardMaker()
+	if err != nil {
+		return nil, err
+	}
+	layouts, err := os.ReadFile(filepath.Join(scm, "assets", "layouts.json"))
+	if err != nil {
+		return nil, fmt.Errorf("read the silhouette-card-maker layouts: %w", err)
+	}
+	paper, card := sorcery.PDFSizes(cfg.PDF.Args)
+	sheet, err := sorcery.LayoutSheet(layouts, paper, card)
+	if err != nil || slot == 0 {
+		return sheet, err
+	}
+	return sheet.Slot(slot)
 }
 
 // inkscapeSilhouette finds the inkscape-silhouette checkout and the Python of

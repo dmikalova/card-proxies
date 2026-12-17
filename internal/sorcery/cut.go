@@ -277,6 +277,17 @@ func round4(v float64) float64 { return math.Round(v*1e4) / 1e4 }
 
 func num(v float64) string { return strconv.FormatFloat(round4(v), 'f', -1, 64) }
 
+// Slot returns a copy of the sheet with only card slot n. Slots count from 1
+// at the top left, left to right, then top to bottom.
+func (s *Sheet) Slot(n int) (*Sheet, error) {
+	if n < 1 || n > len(s.Cards) {
+		return nil, fmt.Errorf("slot %d does not exist: use 1 to %d", n, len(s.Cards))
+	}
+	one := *s
+	one.Cards = []Rect{s.Cards[n-1]}
+	return &one, nil
+}
+
 // CutSVG draws the sheet's card outlines with rounded corners, one path per
 // card. The SVG is the size of the paper, with 1 user unit to 1 mm.
 func CutSVG(s *Sheet) []byte {
@@ -328,8 +339,9 @@ const (
 	CutSheet CutMode = iota
 	// CutDryRun does everything but send the commands to the cutter.
 	CutDryRun
-	// CutTest cuts a 10 mm test square at the top left corner of the mat,
-	// without registration marks, to check the blade settings.
+	// CutTest cuts without registration marks, to check the blade settings
+	// on a sheet with no marks. The cut lands where the sheet lies on the mat
+	// grid.
 	CutTest
 )
 
@@ -351,7 +363,7 @@ func CutArgs(c *CutConfig, s *Sheet, svgPath, logPath string, mode CutMode) []st
 		flag("logfile", logPath),
 	}
 	if mode == CutTest {
-		return append(args, flag("testcut", true), svgPath)
+		return append(args, svgPath)
 	}
 	args = append(args,
 		flag("x_off", num(c.XOffset)),
