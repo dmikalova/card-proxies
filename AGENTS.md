@@ -3,6 +3,13 @@
 Conventions for working on card-proxies. Use the vocabulary in `CONTEXT.md`
 (catalog, printing, group, playset, plan, run, ledger) in code and comments.
 
+## Printing
+
+When the user asks how to print, laminate or cut a run, or for "the
+instructions for running the silhouette cutter", give the steps in
+`docs/printing.md`. Keep its equipment table current when the user gives a new
+setting.
+
 ## Validating
 
 Run `mage ci:fix && mage ci:check` before calling work done. It must print

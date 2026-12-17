@@ -52,7 +52,7 @@ Commit `data/sorcery/cards.json`. A diff shows the new cards and printings.
 2. Run `mage sorcery:stage`. It downloads the card images and writes the run
    to `runs/sorcery/<date-time>/`.
 3. Run `mage sorcery:pdf`. It makes `sorcery.pdf` in the run directory.
-4. Print and cut the cards.
+4. Print, laminate and cut the cards. See [`docs/printing.md`](docs/printing.md).
 5. Run `mage sorcery:record`, and commit `data/sorcery/printed.json`. The next
    run skips these cards.
 
