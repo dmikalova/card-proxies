@@ -65,8 +65,9 @@ passes = 5
 reverse = true
 # Start the mark search this far above and left of the first mark, in mm. A
 # negative value starts it below and right of the mark, further on the paper.
-# The driver default, 10, and 0 both started the search on the mat.
-search_margin = -20.0
+# On the Cameo 5 Alpha: 10 and 0 started on the mat, -15 on the square and
+# -20 on the card art.
+search_margin = -10.0
 # Move the cut against the print, in mm: + x moves right, + y moves down.
 x_offset = 0.0
 y_offset = 0.0
