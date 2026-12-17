@@ -25,6 +25,8 @@ import (
 const (
 	// silhouetteEnv is the path of the silhouette-card-maker checkout.
 	silhouetteEnv = "SILHOUETTE_CARD_MAKER"
+	// cutterEnv is the path of the inkscape-silhouette checkout.
+	cutterEnv = "INKSCAPE_SILHOUETTE"
 	// runIDFormat names run directories so that the newest sorts last.
 	runIDFormat = "2006-01-02-1504"
 )
@@ -143,6 +145,99 @@ func (Sorcery) TCGplayer(ctx context.Context) error {
 	}
 	fmt.Printf("Wrote %s. Commit it.\n", p.TCGplayer())
 	return nil
+}
+
+// Cut cuts one printed sheet of the newest staged run. Put the sheet on the
+// mat and load the mat first. The cutter finds the registration marks, then
+// cuts the cards with the [cut] settings in proxies.toml. Run it once for
+// each sheet.
+func (Sorcery) Cut(ctx context.Context) error {
+	return cut(ctx, sorcery.CutSheet)
+}
+
+// CutDryRun does everything that sorcery:cut does but send the commands to
+// the cutter. Read the commands in cut.log in the run directory.
+func (Sorcery) CutDryRun(ctx context.Context) error {
+	return cut(ctx, sorcery.CutDryRun)
+}
+
+// TestCut cuts a 10 mm square at the top left corner of the mat with the
+// [cut] settings, without registration marks. Use a scrap of laminated card
+// stock to check the blade settings.
+func (Sorcery) TestCut(ctx context.Context) error {
+	return cut(ctx, sorcery.CutTest)
+}
+
+func cut(ctx context.Context, mode sorcery.CutMode) error {
+	p, err := projectPaths()
+	if err != nil {
+		return err
+	}
+	cfg, err := sorcery.LoadConfig(p)
+	if err != nil {
+		return err
+	}
+	if cfg.Cut == nil {
+		return fmt.Errorf("add a [cut] table to %s", p.Config())
+	}
+	id, err := sorcery.LatestRun(p)
+	if err != nil {
+		return err
+	}
+	scm, _, err := silhouetteCardMaker()
+	if err != nil {
+		return err
+	}
+	layouts, err := os.ReadFile(filepath.Join(scm, "assets", "layouts.json"))
+	if err != nil {
+		return fmt.Errorf("read the silhouette-card-maker layouts: %w", err)
+	}
+	paper, card := sorcery.PDFSizes(cfg.PDF.Args)
+	sheet, err := sorcery.LayoutSheet(layouts, paper, card)
+	if err != nil {
+		return err
+	}
+	dir := p.Run(id)
+	svg := filepath.Join(dir, "cut.svg")
+	if err := os.WriteFile(svg, sorcery.CutSVG(sheet), 0o644); err != nil {
+		return fmt.Errorf("write the cut lines: %w", err)
+	}
+	driver, python, err := inkscapeSilhouette()
+	if err != nil {
+		return err
+	}
+	args := sorcery.CutArgs(cfg.Cut, sheet, svg, filepath.Join(dir, "cut.log"), mode)
+	cmd := exec.CommandContext(ctx, python, append([]string{"sendto_silhouette.py"}, args...)...)
+	cmd.Dir = driver
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	fmt.Printf("%s %s\n", python, strings.Join(cmd.Args[1:], " "))
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("sendto_silhouette.py: %w", err)
+	}
+	return nil
+}
+
+// inkscapeSilhouette finds the inkscape-silhouette checkout and the Python of
+// its venv.
+func inkscapeSilhouette() (dir, python string, err error) {
+	dir = os.Getenv(cutterEnv)
+	if dir == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", "", fmt.Errorf("find the home directory: %w", err)
+		}
+		dir = filepath.Join(home, "Code", "github.com", "fablabnbg", "inkscape-silhouette")
+	}
+	python = filepath.Join(dir, "venv", "bin", "python")
+	if _, err := os.Stat(python); errors.Is(err, os.ErrNotExist) {
+		return "", "", fmt.Errorf(
+			"%s does not exist: set %s to the inkscape-silhouette checkout, "+
+				"and make its venv as docs/printing.md says",
+			python,
+			cutterEnv,
+		)
+	}
+	return dir, python, nil
 }
 
 // Run stages the next run and makes its PDF.

@@ -16,16 +16,20 @@ me the instructions for running the silhouette cutter" reads this file.
 | Flip                 | Long edge. The same short edge feeds first on each pass  |
 | Back offset          | x = 1, y = -11, in `data/sorcery/proxies.toml`           |
 | Laminator            | The 4 mil heat setting                                   |
-| Cutting template     | `cutting_templates/tabloid-standard-v5.studio3`          |
+| Cutter               | Silhouette Cameo 5 Alpha, USB, AutoBlade                 |
+| Cutter driver        | inkscape-silhouette, the `regmark-size` branch           |
+| Registration marks   | 4 corner L marks, `cut.registration` in `proxies.toml`   |
+| Cutting mat          | 12 x 24 in                                               |
 | Cards per sheet      | 16 (4 x 4)                                               |
-| Cut settings         | Not recorded yet. Add them here after the first good cut |
+| Cut settings         | `[cut]` in `data/sorcery/proxies.toml`. Not tested yet   |
 
 The back offset is correct only for this printer, paper, feed and flip. If one
 of them changes, calibrate again (see [Calibrate](#calibrate)).
 
 ## Setup on a new computer
 
-1. Install Go, mage and Silhouette Studio.
+1. Install Go, mage and libusb (`brew install libusb`). Silhouette Studio is
+   only a fallback (see [Cut with Silhouette Studio](#cut-with-silhouette-studio)).
 2. Clone this repository to `~/Code/github.com/dmikalova/card-proxies`.
 3. Clone silhouette-card-maker to
    `~/Code/github.com/Alan-Cha/silhouette-card-maker`, and make its `venv`:
@@ -34,7 +38,17 @@ of them changes, calibrate again (see [Calibrate](#calibrate)).
    cd ~/Code/github.com/Alan-Cha/silhouette-card-maker && python3 -m venv venv && venv/bin/pip install -r requirements.txt
    ```
 
-4. Stage the run again. The `runs/` and `cache/` directories are not in git:
+4. Clone inkscape-silhouette to
+   `~/Code/github.com/fablabnbg/inkscape-silhouette`, check out the
+   `regmark-size` branch, and make its `venv`. The branch sends the size of
+   the printed registration marks to the cutter. Use `main` after upstream
+   merges it:
+
+   ```bash
+   cd ~/Code/github.com/fablabnbg/inkscape-silhouette && git checkout regmark-size && python3 -m venv venv && venv/bin/pip install -r requirements.txt inkex
+   ```
+
+5. Stage the run again. The `runs/` and `cache/` directories are not in git:
 
    ```bash
    cd ~/Code/github.com/dmikalova/card-proxies && mage sorcery:plan && mage sorcery:stage
@@ -93,24 +107,80 @@ use less heat.
 
 ## Cut
 
-1. Open `tabloid-standard-v5.studio3` in Silhouette Studio.
-2. Put the sheet on the mat at the top left of the grid, front side up. The
-   black registration square is at the top left. Align the paper edge, not the
-   lamination edge.
-3. Cover the bottom left card with a light-colored Post-it note. This card is
-   near the L registration mark and can confuse the sensor.
-4. Set the pinch rollers for the mat. Load the mat against the notch.
-5. Set the cut settings from the table above.
-6. Click Send. Remove the Post-it note after registration and before the cut
-   starts.
-7. Before you eject the mat, lift a corner and check the cut. If the cut is
-   not through, send the job again.
-8. Eject the mat. Peel the cards off.
-9. Run the cut cards through the laminator again to seal the edges.
+`mage sorcery:cut` cuts one sheet. It writes the cut lines of the newest run
+to `runs/sorcery/<date-time>/cut.svg`, from the silhouette-card-maker layout
+of the PDF. Then it sends them to the cutter through inkscape-silhouette, with
+the `[cut]` settings in `data/sorcery/proxies.toml`. The driver log is
+`cut.log` in the same directory.
+
+Caution: close Silhouette Studio before you cut. It keeps the USB connection
+to the cutter.
+
+### Before the first cut
+
+1. Connect the cutter with the USB cable and turn it on.
+2. Do a dry run. It sends nothing to the cutter:
+
+   ```bash
+   cd ~/Code/github.com/dmikalova/card-proxies && mage sorcery:cutDryRun
+   ```
+
+3. Open `cut.svg` in a browser. Make sure that it shows 16 cards, 4 x 4.
+4. Put a laminated scrap of card stock at the top left of the mat, and load
+   the mat.
+5. Cut a 10 mm test square. It uses no registration marks:
+
+   ```bash
+   cd ~/Code/github.com/dmikalova/card-proxies && mage sorcery:testCut
+   ```
+
+6. Peel the square. If the cut is not through, increase `pressure` or
+   `passes` in `[cut]`. If the lamination tears or the edge ripples, decrease
+   `pressure`. Cut again until the square comes out clean.
+
+### Cut a sheet
+
+1. Put the sheet on the mat at the top left of the grid, front side up. Align
+   the paper edge, not the lamination edge.
+2. Set the pinch rollers for the mat. Load the mat against the notch.
+3. Cut the sheet:
+
+   ```bash
+   cd ~/Code/github.com/dmikalova/card-proxies && mage sorcery:cut
+   ```
+
+4. Before you eject the mat, lift a corner and check the cut. If the cut is
+   not through, run `mage sorcery:cut` again.
+5. Eject the mat. Peel the cards off.
+6. Run the cut cards through the laminator again to seal the edges.
+
+If the cutter does not find the registration marks, cover the cards next to
+the marks with light-colored Post-it notes and cut again. Remove the notes
+after the cutter finds the marks and before the cut starts.
 
 On the test sheet, check the cut edges, the corners, and how the backs align
-with the fronts. If the corners or edges show white, change `--extend_edges`
-or `--extend_corners` in `proxies.toml` and run `mage sorcery:pdf` again.
+with the fronts:
+
+- If the cut is shifted against the print, set `x_offset` and `y_offset` in
+  `[cut]`, in mm. A positive x moves the cut right. A positive y moves it down.
+- If the corners or edges show white, change `--extend_edges` or
+  `--extend_corners` in `proxies.toml` and run `mage sorcery:pdf` again.
+
+When a sheet cuts clean, update the cut settings row of the table above.
+
+### Cut with Silhouette Studio
+
+Use Silhouette Studio only if inkscape-silhouette does not work. The Studio
+template uses 3 registration marks.
+
+1. Set `registration = 3` in `[cut]` and run `mage sorcery:pdf` again.
+2. Open `cutting_templates/tabloid-standard-v5.studio3` from the
+   silhouette-card-maker checkout in Silhouette Studio.
+3. Set the machine to Cameo 5, not Cameo 5 Alpha. The Cameo 5 Alpha setting
+   looks for 4 marks.
+4. Put the sheet on the mat as in [Cut a sheet](#cut-a-sheet). The black
+   registration square is at the top left.
+5. Set the cut settings from `[cut]` and click Send.
 
 ## Calibrate
 

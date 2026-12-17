@@ -17,7 +17,7 @@ copies that earlier runs printed.
 | ----------------------------- | ---------------------------------------------- |
 | `data/sorcery/cards.json`     | The public sorcerytcg.com card catalog         |
 | `data/sorcery/tcgplayer.json` | Alpha and Beta printings to TCGplayer products |
-| `data/sorcery/proxies.toml`   | The want groups and the PDF flags, by hand     |
+| `data/sorcery/proxies.toml`   | The want groups, PDF flags and cut, by hand    |
 | `data/sorcery/owned.toml`     | The owned groups, by hand                      |
 | `data/sorcery/printed.json`   | The ledger of printed runs, from the target    |
 
@@ -31,7 +31,11 @@ playset by rarity unless the group sets a quantity: Ordinary 4, Exceptional
 2. Clone silhouette-card-maker to
    `~/Code/github.com/Alan-Cha/silhouette-card-maker`, and make its `venv` as
    its README says. Set `SILHOUETTE_CARD_MAKER` to use a different path.
-3. Optional: replace the card backs. The repository has two proxy backs,
+3. To cut with `mage sorcery:cut`, clone inkscape-silhouette to
+   `~/Code/github.com/fablabnbg/inkscape-silhouette` and make its `venv` as
+   `docs/printing.md` says. Set `INKSCAPE_SILHOUETTE` to use a different
+   path.
+4. Optional: replace the card backs. The repository has two proxy backs,
    `backs/sorcery/spellbook-claude.png` and
    `backs/sorcery/atlas-claude.png`. They are the official backs with a PROXY
    logo. A replacement back can be a `.png`, `.jpg` or `.jpeg`. Without

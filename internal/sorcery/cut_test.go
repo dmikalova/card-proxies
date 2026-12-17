@@ -1,0 +1,196 @@
+package sorcery
+
+import (
+	"math"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// testLayouts is the part of silhouette-card-maker's layouts.json for
+// standard cards on tabloid paper.
+const testLayouts = `{
+  "ppi": 300,
+  "defaults": {
+    "card_radius": "3mm",
+    "registration": {
+      "default": {"inset": "10mm", "thickness": "1mm", "length": "5mm"},
+      "borderless": {"inset": "3.5mm", "thickness": "1mm", "length": "5mm"}
+    }
+  },
+  "card_sizes": {"standard": {"width": "63mm", "height": "88mm"}},
+  "paper_sizes": {"tabloid": {"width": "17in", "height": "11in", "aliases": ["ansi_b"]}},
+  "layouts": {"tabloid": {"standard": {"default": {
+    "orientation": "portrait", "version": 5, "num_rows": 4, "num_cols": 4,
+    "registration": {"length": "26.84mm"}
+  }}}}
+}`
+
+// near reports whether two mm values match to the 4 decimals that the
+// layout keeps.
+func near(a, b float64) bool { return math.Abs(a-b) < 1e-6 }
+
+func testSheet(t *testing.T) *Sheet {
+	t.Helper()
+	s, err := LayoutSheet([]byte(testLayouts), "tabloid", "standard")
+	if err != nil {
+		t.Fatalf("LayoutSheet: %v", err)
+	}
+	return s
+}
+
+func TestLayoutSheet(t *testing.T) {
+	s := testSheet(t)
+	if !near(s.Width, 279.4) || !near(s.Height, 431.8) {
+		t.Errorf("paper = %v x %v mm, want 279.4 x 431.8 (portrait)", s.Width, s.Height)
+	}
+	if len(s.Cards) != 16 {
+		t.Fatalf("cards = %d, want 16", len(s.Cards))
+	}
+	// create_pdf.py puts the first card at (140, 450) px and steps 759 px
+	// right and 1054 px down. Cards are 744 x 1039 px.
+	for _, tc := range []struct {
+		i    int
+		want Rect
+	}{
+		{0, Rect{X: 11.8533, Y: 38.1, Width: 62.992, Height: 87.9687}},
+		{1, Rect{X: 76.1153, Y: 38.1, Width: 62.992, Height: 87.9687}},
+		{4, Rect{X: 11.8533, Y: 127.3387, Width: 62.992, Height: 87.9687}},
+		{15, Rect{X: 204.6393, Y: 305.816, Width: 62.992, Height: 87.9687}},
+	} {
+		if got := s.Cards[tc.i]; got != tc.want {
+			t.Errorf("card %d = %+v, want %+v", tc.i, got, tc.want)
+		}
+	}
+	if !near(s.Radius, 3) {
+		t.Errorf("radius = %v, want 3", s.Radius)
+	}
+	// generate_reg_mark clamps the 26.84 mm layout length to 20 mm.
+	if want := (Mark{Inset: 10, Length: 20, Thickness: 1}); s.Mark != want {
+		t.Errorf("mark = %+v, want %+v", s.Mark, want)
+	}
+}
+
+func TestLayoutSheetAlias(t *testing.T) {
+	s, err := LayoutSheet([]byte(testLayouts), "ansi_b", "standard")
+	if err != nil || len(s.Cards) != 16 {
+		t.Errorf("LayoutSheet(ansi_b) = %v, %v; want the tabloid layout", s, err)
+	}
+}
+
+func TestLayoutSheetUnknownSize(t *testing.T) {
+	if _, err := LayoutSheet([]byte(testLayouts), "tabloid", "tarot"); err == nil {
+		t.Error("LayoutSheet accepted a card size that layouts.json does not have")
+	}
+}
+
+func TestCutSVG(t *testing.T) {
+	svg := string(CutSVG(testSheet(t)))
+	if !strings.Contains(svg, `width="279.4mm" height="431.8mm" viewBox="0 0 279.4 431.8"`) {
+		t.Errorf("CutSVG has the wrong page size:\n%s", svg)
+	}
+	if n := strings.Count(svg, "<path "); n != 16 {
+		t.Errorf("CutSVG has %d paths, want 16", n)
+	}
+	// The first card starts after its top left corner arc.
+	if !strings.Contains(svg, `d="M 14.8533 38.1 H 71.8453 A 3 3 0 0 1 74.8453 41.1 `) {
+		t.Errorf("CutSVG first card path is wrong:\n%s", svg)
+	}
+}
+
+func testCutConfig() *CutConfig {
+	return &CutConfig{
+		Registration: 4, Mat: "cameo_12x24", Tool: "autoblade",
+		Depth: 7, Pressure: 30, Speed: 5, Passes: 2, XOffset: 0.5,
+	}
+}
+
+func TestCutArgs(t *testing.T) {
+	args := CutArgs(testCutConfig(), testSheet(t), "cut.svg", "cut.log", CutSheet)
+	for _, want := range []string{
+		"--media=300", "--cuttingmat=cameo_12x24", "--tool=autoblade", "--depth=7",
+		"--pressure=30", "--speed=5", "--multipass=2", "--x_off=0.5", "--y_off=0",
+		"--regmark=true", "--regsearch=true", "--quadregmarks=true",
+		"--regoriginx=10", "--regoriginy=10", "--regwidth=259.4", "--reglength=411.8",
+		"--regmarklength=20", "--regmarkthickness=1", "--logfile=cut.log",
+	} {
+		if !slices.Contains(args, want) {
+			t.Errorf("CutArgs has no %s: %v", want, args)
+		}
+	}
+	if slices.Contains(args, "--dry_run=true") {
+		t.Errorf("CutArgs(CutSheet) is a dry run: %v", args)
+	}
+	if args[len(args)-1] != "cut.svg" {
+		t.Errorf("CutArgs does not end with the SVG: %v", args)
+	}
+}
+
+func TestCutArgsModes(t *testing.T) {
+	dry := CutArgs(testCutConfig(), testSheet(t), "cut.svg", "cut.log", CutDryRun)
+	if !slices.Contains(dry, "--dry_run=true") {
+		t.Errorf("CutArgs(CutDryRun) = %v, want --dry_run=true", dry)
+	}
+	test := CutArgs(testCutConfig(), testSheet(t), "cut.svg", "cut.log", CutTest)
+	if !slices.Contains(test, "--testcut=true") || slices.Contains(test, "--regmark=true") {
+		t.Errorf("CutArgs(CutTest) = %v, want a test cut without marks", test)
+	}
+}
+
+func TestPDFSizes(t *testing.T) {
+	for _, tc := range []struct {
+		args        []string
+		paper, card string
+	}{
+		{nil, "letter", "standard"},
+		{[]string{"--paper_size", "tabloid"}, "tabloid", "standard"},
+		{[]string{"--card_size=poker", "--paper_size=a4"}, "a4", "poker"},
+	} {
+		if paper, card := PDFSizes(tc.args); paper != tc.paper || card != tc.card {
+			t.Errorf("PDFSizes(%v) = %s, %s; want %s, %s", tc.args, paper, card, tc.paper, tc.card)
+		}
+	}
+}
+
+func TestParseConfigCut(t *testing.T) {
+	cfg, err := ParseConfig([]byte(`
+[cut]
+registration = 4
+mat = "cameo_12x24"
+tool = "autoblade"
+depth = 7
+pressure = 30
+speed = 5
+passes = 2
+`))
+	if err != nil {
+		t.Fatalf("ParseConfig: %v", err)
+	}
+	if cfg.Cut == nil || cfg.Cut.Registration != 4 || cfg.Cut.Passes != 2 {
+		t.Errorf("cut = %+v", cfg.Cut)
+	}
+}
+
+func TestParseConfigRejectsBadCut(t *testing.T) {
+	for _, toml := range []string{
+		"[cut]\nregistration = 5\nmat = \"m\"\ntool = \"t\"\npressure = 1\nspeed = 1\npasses = 1\n",
+		"[cut]\nregistration = 4\n",
+		"[pdf]\nargs = [\"--registration\", \"4\"]\n",
+		"[pdf]\nargs = [\"--specialty=a4-commander\"]\n",
+	} {
+		if _, err := ParseConfig([]byte(toml)); err == nil {
+			t.Errorf("ParseConfig accepted:\n%s", toml)
+		}
+	}
+}
+
+func TestPDFArgsRegistration(t *testing.T) {
+	args, err := PDFArgs(NewPaths(t.TempDir()), "r1", &Config{Cut: testCutConfig()})
+	if err != nil {
+		t.Fatalf("PDFArgs: %v", err)
+	}
+	i := slices.Index(args, "--registration")
+	if i < 0 || i+1 >= len(args) || args[i+1] != "4" {
+		t.Errorf("PDFArgs = %v, want --registration 4", args)
+	}
+}

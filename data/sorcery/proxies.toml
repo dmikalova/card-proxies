@@ -42,6 +42,27 @@ args = [
 x = 1
 y = -11
 
+# The Silhouette Cameo 5 Alpha settings that mage sorcery:cut sends through
+# inkscape-silhouette. See docs/printing.md.
+[cut]
+# 4 prints and finds the 4 corner L marks of the Cameo 5 Alpha. 3 prints the
+# square and 2 L marks that the Silhouette Studio template uses. Run
+# mage sorcery:pdf again after a change.
+registration = 4
+# Tabloid paper is 17 in long, so it needs the 12 x 24 in mat.
+mat = "cameo_12x24"
+tool = "autoblade"
+# Caution: these are starting values, not tested values. Check them with
+# mage sorcery:testCut on a laminated scrap before you cut a sheet.
+# AutoBlade depth 0 to 10, pressure 1 to 40, speed 1 to 30, passes 1 to 8.
+depth = 7
+pressure = 30
+speed = 5
+passes = 2
+# Move the cut against the print, in mm: + x moves right, + y moves down.
+x_offset = 0.0
+y_offset = 0.0
+
 [images]
 # The official Alpha and Beta images are 380 x 531 pixels, about 150 PPI. The
 # printings in data/sorcery/tcgplayer.json use the 750 x 1048 TCGplayer image

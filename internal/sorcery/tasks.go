@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 )
 
 // Paths are where the files of the game live.
@@ -376,6 +377,9 @@ func PDFArgs(p Paths, id string, cfg *Config) ([]string, error) {
 	}
 	if cfg.PDF.Offset != nil {
 		args = append(args, "--load_offset")
+	}
+	if cfg.Cut != nil {
+		args = append(args, "--registration", strconv.Itoa(cfg.Cut.Registration))
 	}
 	return append(args, cfg.PDF.Args...), nil
 }

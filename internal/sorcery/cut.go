@@ -1,0 +1,392 @@
+package sorcery
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+// CutConfig is the [cut] table of proxies.toml: the registration pattern of
+// the PDF and the settings that mage sorcery:cut sends to the cutter.
+type CutConfig struct {
+	// Registration is the registration pattern: 3 marks, or the 4 corner
+	// marks of the Cameo 5 Alpha. mage sorcery:pdf prints it.
+	Registration int `toml:"registration"`
+	// Mat is an inkscape-silhouette cutting mat, such as cameo_12x24.
+	Mat string `toml:"mat"`
+	// Tool is autoblade, cut or pen.
+	Tool string `toml:"tool"`
+	// Depth is the AutoBlade depth, 0 to 10.
+	Depth int `toml:"depth"`
+	// Pressure is the blade force. The Cameo 5 Alpha takes 1 to 40.
+	Pressure int `toml:"pressure"`
+	// Speed is 1 to 30.
+	Speed int `toml:"speed"`
+	// Passes is the number of times to cut each line, 1 to 8.
+	Passes int `toml:"passes"`
+	// XOffset and YOffset move the cut against the print, in mm. A positive
+	// X moves the cut right and a positive Y moves it down.
+	XOffset float64 `toml:"x_offset"`
+	YOffset float64 `toml:"y_offset"`
+}
+
+func (c *CutConfig) validate() error {
+	var errs []error
+	if c.Registration != 3 && c.Registration != 4 {
+		errs = append(errs, fmt.Errorf("cut.registration is %d: use 3 or 4", c.Registration))
+	}
+	if c.Mat == "" || c.Tool == "" {
+		errs = append(errs, errors.New("set cut.mat and cut.tool"))
+	}
+	if c.Pressure < 1 || c.Speed < 1 || c.Passes < 1 {
+		errs = append(errs, errors.New("set cut.pressure, cut.speed and cut.passes to 1 or more"))
+	}
+	return errors.Join(errs...)
+}
+
+// Registration mark limits of silhouette-card-maker's generate_reg_mark, in
+// mm. The PDF clamps the marks to them, so the cutter must too.
+const (
+	minMarkLength    = 5.0
+	maxMarkLength    = 20.0
+	minMarkThickness = 0.5
+	maxMarkThickness = 1.0
+	maxMarkInset     = 86.36
+)
+
+// cardDistance is silhouette-card-maker's CARD_DISTANCE: the gap between two
+// cards.
+const cardDistance = "1.25mm"
+
+// Rect is a rectangle in mm from the top left corner of the paper.
+type Rect struct {
+	X, Y, Width, Height float64
+}
+
+// Mark is the size and position of the registration marks, in mm. The
+// corner of each L mark is at Inset from the two paper edges, at the center
+// of the line.
+type Mark struct {
+	Inset, Length, Thickness float64
+}
+
+// Sheet is the cut layout of one printed sheet, in mm, with the paper in the
+// orientation that it is printed and cut in.
+type Sheet struct {
+	Width, Height float64
+	Cards         []Rect
+	Radius        float64
+	Mark          Mark
+}
+
+// scmLayouts is the part of silhouette-card-maker's assets/layouts.json that
+// places the cards.
+type scmLayouts struct {
+	PPI      int `json:"ppi"`
+	Defaults struct {
+		CardRadius   string `json:"card_radius"`
+		Registration struct {
+			Default scmRegistration `json:"default"`
+		} `json:"registration"`
+	} `json:"defaults"`
+	CardSizes  map[string]scmSize                         `json:"card_sizes"`
+	PaperSizes map[string]scmSize                         `json:"paper_sizes"`
+	Layouts    map[string]map[string]map[string]scmLayout `json:"layouts"`
+}
+
+type scmSize struct {
+	Width   string   `json:"width"`
+	Height  string   `json:"height"`
+	Radius  string   `json:"radius"`
+	Aliases []string `json:"aliases"`
+}
+
+type scmRegistration struct {
+	Inset     string `json:"inset"`
+	Thickness string `json:"thickness"`
+	Length    string `json:"length"`
+}
+
+type scmLayout struct {
+	Orientation  string           `json:"orientation"`
+	NumRows      int              `json:"num_rows"`
+	NumCols      int              `json:"num_cols"`
+	Registration *scmRegistration `json:"registration"`
+}
+
+// LayoutSheet places the cards of one sheet as create_pdf.py does, from
+// silhouette-card-maker's layouts.json. It rounds to pixels at the PPI of
+// layouts.json, as create_pdf.py does, so the cut lines land on the printed
+// card edges.
+func LayoutSheet(layoutsJSON []byte, paper, card string) (*Sheet, error) {
+	var l scmLayouts
+	if err := json.Unmarshal(layoutsJSON, &l); err != nil {
+		return nil, fmt.Errorf("decode layouts.json: %w", err)
+	}
+	paperName, paperSize, err := lookupSize(l.PaperSizes, paper)
+	if err != nil {
+		return nil, fmt.Errorf("paper size: %w", err)
+	}
+	cardName, cardSize, err := lookupSize(l.CardSizes, card)
+	if err != nil {
+		return nil, fmt.Errorf("card size: %w", err)
+	}
+	layout, ok := l.Layouts[paperName][cardName]["default"]
+	if !ok {
+		return nil, fmt.Errorf("layouts.json has no %s layout for %s cards", paperName, cardName)
+	}
+	if layout.NumRows < 1 || layout.NumCols < 1 {
+		return nil, fmt.Errorf(
+			"the %s layout for %s cards has no rows or columns",
+			paperName,
+			cardName,
+		)
+	}
+
+	px := func(size string) (float64, error) { return sizeToPixel(size, l.PPI) }
+	var errs []error
+	must := func(size string) float64 {
+		v, err := px(size)
+		errs = append(errs, err)
+		return v
+	}
+	// layouts.json keeps paper sizes in landscape.
+	pageW, pageH := must(paperSize.Width), must(paperSize.Height)
+	if layout.Orientation == "portrait" {
+		pageW, pageH = pageH, pageW
+	}
+	cardW, cardH := must(cardSize.Width), must(cardSize.Height)
+	gap := must(cardDistance)
+	if err := errors.Join(errs...); err != nil {
+		return nil, err
+	}
+
+	mm := func(v float64) float64 { return round4(v * 25.4 / float64(l.PPI)) }
+	// compute_card_positions centers the grid with a gap around each card.
+	// The margins cancel out, so only the page, the cards and the gap count.
+	gridW := float64(layout.NumCols)*cardW + float64(layout.NumCols+1)*gap
+	gridH := float64(layout.NumRows)*cardH + float64(layout.NumRows+1)*gap
+	startX := math.RoundToEven((pageW-gridW)/2 + gap)
+	startY := math.RoundToEven((pageH-gridH)/2 + gap)
+
+	s := &Sheet{Width: mm(pageW), Height: mm(pageH)}
+	for row := range layout.NumRows {
+		for col := range layout.NumCols {
+			s.Cards = append(s.Cards, Rect{
+				X:      mm(startX + float64(col)*(cardW+gap)),
+				Y:      mm(startY + float64(row)*(cardH+gap)),
+				Width:  mm(cardW),
+				Height: mm(cardH),
+			})
+		}
+	}
+
+	radius := orDefault(cardSize.Radius, l.Defaults.CardRadius)
+	if s.Radius, err = sizeToMM(radius); err != nil {
+		return nil, fmt.Errorf("card radius: %w", err)
+	}
+	if s.Mark, err = layoutMark(l.Defaults.Registration.Default, layout.Registration); err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+
+// layoutMark gives the registration marks that create_pdf.py prints: the
+// layout's values, else the defaults, clamped as generate_reg_mark does.
+func layoutMark(defaults scmRegistration, layout *scmRegistration) (Mark, error) {
+	if layout == nil {
+		layout = &scmRegistration{}
+	}
+	inset, err1 := sizeToMM(orDefault(layout.Inset, defaults.Inset))
+	length, err2 := sizeToMM(orDefault(layout.Length, defaults.Length))
+	thickness, err3 := sizeToMM(orDefault(layout.Thickness, defaults.Thickness))
+	if err := errors.Join(err1, err2, err3); err != nil {
+		return Mark{}, fmt.Errorf("registration marks: %w", err)
+	}
+	return Mark{
+		Inset:     math.Min(inset, maxMarkInset),
+		Length:    math.Max(minMarkLength, math.Min(length, maxMarkLength)),
+		Thickness: math.Max(minMarkThickness, math.Min(thickness, maxMarkThickness)),
+	}, nil
+}
+
+// orDefault returns a, or b if a is empty.
+func orDefault(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
+}
+
+func lookupSize(sizes map[string]scmSize, name string) (string, scmSize, error) {
+	if s, ok := sizes[name]; ok {
+		return name, s, nil
+	}
+	for key, s := range sizes {
+		if slices.Contains(s.Aliases, name) {
+			return key, s, nil
+		}
+	}
+	return "", scmSize{}, fmt.Errorf("layouts.json has no size %q", name)
+}
+
+var sizePattern = regexp.MustCompile(`^(\d+\.\d*|\.\d+|\d+)(mm|in)?$`)
+
+// sizeToPixel is size_convert.size_to_pixel: "63mm", "17in" or pixels,
+// rounded to whole pixels as Python's round() does.
+func sizeToPixel(size string, ppi int) (float64, error) {
+	m := sizePattern.FindStringSubmatch(size)
+	if m == nil {
+		return 0, fmt.Errorf("size %q is not mm, in or pixels", size)
+	}
+	v, err := strconv.ParseFloat(m[1], 64)
+	if err != nil {
+		return 0, fmt.Errorf("size %q: %w", size, err)
+	}
+	switch m[2] {
+	case "mm":
+		v = v / 25.4 * float64(ppi)
+	case "in":
+		v *= float64(ppi)
+	}
+	return math.RoundToEven(v), nil
+}
+
+// sizeToMM converts "3mm" or "0.125in" to mm without rounding.
+func sizeToMM(size string) (float64, error) {
+	m := sizePattern.FindStringSubmatch(size)
+	if m == nil || m[2] == "" {
+		return 0, fmt.Errorf("size %q is not mm or in", size)
+	}
+	v, err := strconv.ParseFloat(m[1], 64)
+	if err != nil {
+		return 0, fmt.Errorf("size %q: %w", size, err)
+	}
+	if m[2] == "in" {
+		v *= 25.4
+	}
+	return v, nil
+}
+
+func round4(v float64) float64 { return math.Round(v*1e4) / 1e4 }
+
+func num(v float64) string { return strconv.FormatFloat(round4(v), 'f', -1, 64) }
+
+// CutSVG draws the sheet's card outlines with rounded corners, one path per
+// card. The SVG is the size of the paper, with 1 user unit to 1 mm.
+func CutSVG(s *Sheet) []byte {
+	var b strings.Builder
+	fmt.Fprintf(&b, `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="%smm" height="%smm" viewBox="0 0 %s %s">
+<g id="cut" fill="none" stroke="#ff0000" stroke-width="0.25">
+`, num(s.Width), num(s.Height), num(s.Width), num(s.Height))
+	r := s.Radius
+	for i, c := range s.Cards {
+		right, bottom := c.X+c.Width, c.Y+c.Height
+		fmt.Fprintf(
+			&b,
+			`<path id="card-%d" d="M %s %s H %s A %s %s 0 0 1 %s %s V %s A %s %s 0 0 1 %s %s H %s A %s %s 0 0 1 %s %s V %s A %s %s 0 0 1 %s %s Z"/>`+"\n",
+			i+1,
+			num(c.X+r),
+			num(c.Y),
+			num(right-r),
+			num(r),
+			num(r),
+			num(right),
+			num(c.Y+r),
+			num(bottom-r),
+			num(r),
+			num(r),
+			num(right-r),
+			num(bottom),
+			num(c.X+r),
+			num(r),
+			num(r),
+			num(c.X),
+			num(bottom-r),
+			num(c.Y+r),
+			num(r),
+			num(r),
+			num(c.X+r),
+			num(c.Y),
+		)
+	}
+	b.WriteString("</g>\n</svg>\n")
+	return []byte(b.String())
+}
+
+// CutMode selects what mage sorcery:cut sends.
+type CutMode int
+
+const (
+	// CutSheet finds the registration marks and cuts the cards.
+	CutSheet CutMode = iota
+	// CutDryRun does everything but send the commands to the cutter.
+	CutDryRun
+	// CutTest cuts a 10 mm test square at the top left corner of the mat,
+	// without registration marks, to check the blade settings.
+	CutTest
+)
+
+// CutArgs gives the inkscape-silhouette sendto_silhouette.py arguments that
+// cut the sheet in svgPath, and write the driver log to logPath.
+func CutArgs(c *CutConfig, s *Sheet, svgPath, logPath string, mode CutMode) []string {
+	flag := func(name string, v any) string { return fmt.Sprintf("--%s=%v", name, v) }
+	m := s.Mark
+	args := []string{
+		flag("media", 300), // Custom: use the settings below.
+		flag("cuttingmat", c.Mat),
+		flag("tool", c.Tool),
+		flag("depth", c.Depth),
+		flag("pressure", c.Pressure),
+		flag("speed", c.Speed),
+		flag("multipass", c.Passes),
+		flag("preview", false),
+		flag("wait_done", true),
+		flag("logfile", logPath),
+	}
+	if mode == CutTest {
+		return append(args, flag("testcut", true), svgPath)
+	}
+	args = append(args,
+		flag("x_off", num(c.XOffset)),
+		flag("y_off", num(c.YOffset)),
+		flag("regmark", true),
+		flag("regsearch", true),
+		flag("quadregmarks", c.Registration == 4),
+		flag("regoriginx", num(m.Inset)),
+		flag("regoriginy", num(m.Inset)),
+		flag("regwidth", num(s.Width-2*m.Inset)),
+		flag("reglength", num(s.Height-2*m.Inset)),
+		flag("regmarklength", num(m.Length)),
+		flag("regmarkthickness", num(m.Thickness)),
+	)
+	if mode == CutDryRun {
+		args = append(args, flag("dry_run", true))
+	}
+	return append(args, svgPath)
+}
+
+// PDFSizes gives the --paper_size and --card_size of the create_pdf.py
+// arguments, with create_pdf.py's defaults.
+func PDFSizes(args []string) (paper, card string) {
+	paper, card = "letter", "standard"
+	for i, a := range args {
+		name, value, hasValue := strings.Cut(a, "=")
+		if !hasValue && i+1 < len(args) {
+			value = args[i+1]
+		}
+		switch name {
+		case "--paper_size":
+			paper = value
+		case "--card_size":
+			card = value
+		}
+	}
+	return paper, card
+}

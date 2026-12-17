@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"strings"
 )
 
 // Config is the hand-edited proxies.toml of the game: the PDF settings and
@@ -11,7 +12,10 @@ import (
 type Config struct {
 	PDF    PDFConfig    `toml:"pdf"`
 	Images ImagesConfig `toml:"images"`
-	Wants  []Group      `toml:"want"`
+	// Cut is the [cut] table. Nil prints the default registration marks, and
+	// mage sorcery:cut refuses to run.
+	Cut   *CutConfig `toml:"cut"`
+	Wants []Group    `toml:"want"`
 }
 
 // ImagesConfig holds the settings of the card images.
@@ -66,7 +70,29 @@ func ParseConfig(data []byte) (*Config, error) {
 	if err := decodeTOML("proxies.toml", data, &c); err != nil {
 		return nil, err
 	}
+	if err := c.validate(); err != nil {
+		return nil, fmt.Errorf("proxies.toml: %w", err)
+	}
 	return &c, nil
+}
+
+// pdfOwnedFlags are the create_pdf.py flags that other settings own.
+var pdfOwnedFlags = map[string]string{
+	"--registration": "set cut.registration",
+	"--specialty":    "mage sorcery:cut does not support specialty layouts",
+}
+
+func (c *Config) validate() error {
+	for _, a := range c.PDF.Args {
+		name, _, _ := strings.Cut(a, "=")
+		if why, ok := pdfOwnedFlags[name]; ok {
+			return fmt.Errorf("remove %s from pdf.args: %s", name, why)
+		}
+	}
+	if c.Cut != nil {
+		return c.Cut.validate()
+	}
+	return nil
 }
 
 // ownedFile is owned.toml: the owned groups.
