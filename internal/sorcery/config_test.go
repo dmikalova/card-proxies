@@ -1,6 +1,9 @@
 package sorcery
 
 import (
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -89,5 +92,42 @@ func TestParseOwnedErrors(t *testing.T) {
 	owned, err := ParseOwned(c, []byte("# Only comments.\n"))
 	if err != nil || len(owned) != 0 {
 		t.Errorf("ParseOwned of comments = %v, %v", owned, err)
+	}
+}
+
+func TestWriteOffset(t *testing.T) {
+	dir := t.TempDir()
+	cfg, err := ParseConfig([]byte("[pdf.offset]\nx = 1\ny = -11\n"))
+	if err != nil {
+		t.Fatalf("ParseConfig: %v", err)
+	}
+	if err := WriteOffset(dir, cfg); err != nil {
+		t.Fatalf("WriteOffset: %v", err)
+	}
+	data, err := os.ReadFile(filepath.Join(dir, offsetFile))
+	if err != nil {
+		t.Fatalf("read the offset: %v", err)
+	}
+	var got map[string]json.Number
+	if err := json.Unmarshal(data, &got); err != nil {
+		t.Fatalf("parse the offset: %v", err)
+	}
+	if got["x_offset"] != "1" || got["y_offset"] != "-11" || got["angle_offset"] != "0" {
+		t.Errorf("offset = %v", got)
+	}
+
+	args, err := PDFArgs(NewPaths(dir), "r1", cfg)
+	if err != nil || !slices.Contains(args, "--load_offset") {
+		t.Errorf("PDFArgs = %v, %v; want --load_offset", args, err)
+	}
+}
+
+func TestWriteOffsetWithoutOffset(t *testing.T) {
+	dir := t.TempDir()
+	if err := WriteOffset(dir, &Config{}); err != nil {
+		t.Fatalf("WriteOffset: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, offsetFile)); err == nil {
+		t.Error("WriteOffset wrote a file without an offset")
 	}
 }

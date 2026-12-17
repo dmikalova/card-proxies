@@ -32,10 +32,15 @@ args = [
   # back pages.
   "--extend_bleed", "2mm",
   "--extend_bleed_backs", "2mm",
-  # Move the back pages by the offset that offset_pdf.py --save stores in the
-  # silhouette-card-maker checkout. Without a saved offset, nothing moves.
-  "--load_offset",
 ]
+
+# The back page offset from the tabloid calibration sheet, on the EPSON
+# ET-8550 with the rear paper feed and a hand flip on the long edge. X and Y
+# are pixels at 300 PPI. mage sorcery:pdf writes it to the
+# silhouette-card-maker checkout and adds --load_offset.
+[pdf.offset]
+x = 1
+y = -11
 
 [images]
 # The official Alpha and Beta images are 380 x 531 pixels, about 150 PPI. The

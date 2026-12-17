@@ -374,5 +374,8 @@ func PDFArgs(p Paths, id string, cfg *Config) ([]string, error) {
 	if !withBacks {
 		args = append(args, "--only_fronts")
 	}
+	if cfg.PDF.Offset != nil {
+		args = append(args, "--load_offset")
+	}
 	return append(args, cfg.PDF.Args...), nil
 }

@@ -110,6 +110,9 @@ func (Sorcery) PDF(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if err := sorcery.WriteOffset(dir, cfg); err != nil {
+		return err
+	}
 	cmd := exec.CommandContext(ctx, python, append([]string{"create_pdf.py"}, args...)...)
 	cmd.Dir = dir
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr

@@ -1,5 +1,11 @@
 package sorcery
 
+import (
+	"encoding/json"
+	"fmt"
+	"path/filepath"
+)
+
 // Config is the hand-edited proxies.toml of the game: the PDF settings and
 // the want groups.
 type Config struct {
@@ -19,6 +25,39 @@ type ImagesConfig struct {
 // and the output path are added for each run.
 type PDFConfig struct {
 	Args []string `toml:"args"`
+	// Offset moves the back pages to line them up with the fronts. Nil moves
+	// nothing.
+	Offset *Offset `toml:"offset"`
+}
+
+// Offset is the back page offset that the silhouette-card-maker calibration
+// sheet gives: X and Y in pixels at 300 PPI, Angle in degrees clockwise.
+type Offset struct {
+	X     int     `toml:"x"`
+	Y     int     `toml:"y"`
+	Angle float64 `toml:"angle"`
+}
+
+// offsetFile is the file that create_pdf.py --load_offset reads, relative to
+// the silhouette-card-maker checkout.
+const offsetFile = "data/offset_data.json"
+
+// WriteOffset writes the config's offset to the silhouette-card-maker
+// checkout in dir, where create_pdf.py --load_offset reads it.
+func WriteOffset(dir string, cfg *Config) error {
+	o := cfg.PDF.Offset
+	if o == nil {
+		return nil
+	}
+	data, err := json.MarshalIndent(map[string]any{
+		"x_offset":     o.X,
+		"y_offset":     o.Y,
+		"angle_offset": o.Angle,
+	}, "", "    ")
+	if err != nil {
+		return fmt.Errorf("encode the offset: %w", err)
+	}
+	return writeFileAtomic(filepath.Join(dir, offsetFile), append(data, '\n'))
 }
 
 // ParseConfig reads proxies.toml.
