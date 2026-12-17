@@ -272,3 +272,24 @@ func TestTestCutReverse(t *testing.T) {
 		t.Error("CutArgs reverses without cut.reverse")
 	}
 }
+
+func TestCutArgsSearchMargin(t *testing.T) {
+	c := testCutConfig()
+	hasMargin := func(args []string) bool {
+		return slices.ContainsFunc(args, func(a string) bool {
+			return strings.HasPrefix(a, "--regsearchmargin")
+		})
+	}
+	if hasMargin(CutArgs(c, testSheet(t), "cut.svg", "cut.log", CutSheet)) {
+		t.Error("CutArgs sends a search margin without cut.search_margin")
+	}
+	margin := 0.0
+	c.SearchMargin = &margin
+	args := CutArgs(c, testSheet(t), "cut.svg", "cut.log", CutSheet)
+	if !slices.Contains(args, "--regsearchmargin=0") {
+		t.Errorf("CutArgs = %v, want --regsearchmargin=0", args)
+	}
+	if hasMargin(CutArgs(c, testSheet(t), "cut.svg", "cut.log", CutTest)) {
+		t.Error("CutArgs(CutTest) sends a search margin, but a test cut has no marks")
+	}
+}

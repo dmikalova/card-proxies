@@ -32,6 +32,9 @@ type CutConfig struct {
 	// Reverse cuts every second pass in the other direction, so that each
 	// edge is cut both ways.
 	Reverse bool `toml:"reverse"`
+	// SearchMargin is how far above and left of the first registration mark
+	// the mark search starts, in mm. Nil uses the driver default, 10.
+	SearchMargin *float64 `toml:"search_margin"`
 	// XOffset and YOffset move the cut against the print, in mm. A positive
 	// X moves the cut right and a positive Y moves it down.
 	XOffset float64 `toml:"x_offset"`
@@ -456,6 +459,9 @@ func CutArgs(c *CutConfig, s *Sheet, svgPath, logPath string, mode CutMode) []st
 		flag("regmarklength", num(m.Length)),
 		flag("regmarkthickness", num(m.Thickness)),
 	)
+	if c.SearchMargin != nil {
+		args = append(args, flag("regsearchmargin", num(*c.SearchMargin)))
+	}
 	if mode == CutDryRun {
 		args = append(args, flag("dry_run", true))
 	}
