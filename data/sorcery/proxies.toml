@@ -32,6 +32,9 @@ args = [
   # back pages.
   "--extend_bleed", "2mm",
   "--extend_bleed_backs", "2mm",
+  # Move the back pages by the offset that offset_pdf.py --save stores in the
+  # silhouette-card-maker checkout. Without a saved offset, nothing moves.
+  "--load_offset",
 ]
 
 [images]
@@ -71,13 +74,14 @@ note = "Errata cards with a printing that shows the new rules text."
 # if its printing does. The Frost Mage Vs. Lavamancer printings of these cards
 # do. Only the owned copies of that printing count.
 #
-# Other errata cards have no printing with the new text, so a proxy shows the
-# same text as my cards:
-#   Checked: Infiltrate, Druid.
-#   No newer printing: Sir Galahad, Lord of Lies, Mirage, Grim Guisarme,
-#   Mask of Mayhem, Seirawan Hydra, Daperyll Vampire, Blood Ravens,
-#   Vampire Bats, Lance.
-#   Not checked: Deathspeaker has an Organized Play printing.
-cards = ["Fireball", "Polar Bears"]
+# Method (2026-12-17): compare the TCGplayer printed text and stats of each
+# Beta, Arthurian Legends and Gothic card with the sorcerytcg.com catalog.
+# About 50 cards differ. Of those, only these four have a newer printing
+# with the new text.
+#
+# A newer printing with the old text: Heat Ray (Frost Mage Vs. Lavamancer),
+# Haystack and Pudge Butcher (Dust). Druid and Infiltrate images also show the
+# old text. The other changed cards have no newer printing.
+cards = ["Fireball", "Polar Bears", "Coy Nixie", "Hamlet's Ablaze!"]
 sets = ["008"]
 owned_printing_only = true
