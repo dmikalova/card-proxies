@@ -81,12 +81,12 @@ note = "Errata cards with a printing that shows the new rules text."
 #
 # Method (2026-12-17): compare the TCGplayer printed text and stats of each
 # Beta, Arthurian Legends and Gothic card with the sorcerytcg.com catalog.
-# About 50 cards differ. Of those, only these four have a newer printing
-# with the new text.
+# About 50 cards differ. Of those, only four have a newer printing
+# with the new text. Hamlet's Ablaze! is left out: its new text only adds "and".
 #
 # A newer printing with the old text: Heat Ray (Frost Mage Vs. Lavamancer),
 # Haystack and Pudge Butcher (Dust). Druid and Infiltrate images also show the
 # old text. The other changed cards have no newer printing.
-cards = ["Fireball", "Polar Bears", "Coy Nixie", "Hamlet's Ablaze!"]
+cards = ["Fireball", "Polar Bears", "Coy Nixie"]
 sets = ["008"]
 owned_printing_only = true
