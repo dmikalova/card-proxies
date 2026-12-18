@@ -49,19 +49,19 @@ func listDir(t *testing.T, dir string) []string {
 	return names
 }
 
-func TestRotateClockwise(t *testing.T) {
+func TestRotateCounterclockwise(t *testing.T) {
 	src := image.NewNRGBA(image.Rect(0, 0, 3, 2))
 	red := color.NRGBA{R: 255, A: 255}
 	src.SetNRGBA(0, 0, red)
 
-	dst := rotateClockwise(src)
+	dst := rotateCounterclockwise(src)
 
 	if dst.Bounds().Dx() != 2 || dst.Bounds().Dy() != 3 {
 		t.Fatalf("size = %v, want 2x3", dst.Bounds())
 	}
-	// A quarter turn clockwise moves the top-left pixel to the top right.
-	if dst.NRGBAAt(1, 0) != red {
-		t.Error("the top-left pixel did not move to the top right")
+	// A quarter turn counterclockwise moves the top-left pixel to the bottom left.
+	if dst.NRGBAAt(0, 2) != red {
+		t.Error("the top-left pixel did not move to the bottom left")
 	}
 }
 

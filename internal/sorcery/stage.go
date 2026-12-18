@@ -127,14 +127,15 @@ func readOptional(path string) ([]byte, error) {
 }
 
 // toPNG decodes a PNG or JPEG image and encodes it as PNG. With portrait, it
-// turns a landscape image a quarter turn clockwise.
+// turns a landscape image a quarter turn counterclockwise.
 func toPNG(data []byte, portrait bool) ([]byte, error) {
 	img, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
 		return nil, fmt.Errorf("decode the image: %w", err)
 	}
 	if b := img.Bounds(); portrait && b.Dx() > b.Dy() {
-		img = rotateClockwise(img)
+		// A clockwise turn prints the atlas back upside down after the long-edge flip.
+		img = rotateCounterclockwise(img)
 	}
 	var out bytes.Buffer
 	if err := png.Encode(&out, img); err != nil {
@@ -143,7 +144,7 @@ func toPNG(data []byte, portrait bool) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-func rotateClockwise(img image.Image) *image.NRGBA {
+func rotateCounterclockwise(img image.Image) *image.NRGBA {
 	b := img.Bounds()
 	src := image.NewNRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
 	draw.Draw(src, src.Bounds(), img, b.Min, draw.Src)
@@ -151,7 +152,7 @@ func rotateClockwise(img image.Image) *image.NRGBA {
 	dst := image.NewNRGBA(image.Rect(0, 0, h, w))
 	for y := range h {
 		for x := range w {
-			dst.SetNRGBA(h-1-y, x, src.NRGBAAt(x, y))
+			dst.SetNRGBA(y, w-1-x, src.NRGBAAt(x, y))
 		}
 	}
 	return dst
