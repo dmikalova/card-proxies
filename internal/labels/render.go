@@ -33,7 +33,6 @@ const (
 	badgeText   = 0.58
 	padding     = 0.22
 	gap         = 0.16
-	ornament    = 0.16
 )
 
 // measureSize is the font size that the text is measured at, before the
@@ -143,12 +142,11 @@ func (r *renderer) badgeWidth(s string) int {
 
 // naturalWidth is the shortest label that holds the tag.
 func (r *renderer) naturalWidth(t Tag) int {
-	w := 2*r.px(padding) + 2*r.px(ornament) + 2*r.px(gap) + r.textWidth(r.name, t.Name)
-	return w + r.px(gap) + r.badgeW
+	return 2*r.px(padding) + r.textWidth(r.name, t.Name) + 2*r.px(gap) + r.badgeW
 }
 
-// render draws the tag on a label of length dots: a frame, the name between
-// two diamonds and, on the right, the range in a pill like a mana cost. All
+// render draws the tag on a label of length dots: a frame, the name and, on
+// the right, the range in a pill like a mana cost. All
 // pills have the same width.
 func (r *renderer) render(t Tag, length int) *image.Gray {
 	img := image.NewGray(image.Rect(0, 0, length, r.height))
@@ -160,14 +158,8 @@ func (r *renderer) render(t Tag, length int) *image.Gray {
 	r.frame(img)
 
 	pad := float64(r.px(padding))
-	orn := float64(r.px(ornament))
-	g := float64(r.px(gap))
-	nameW := float64(r.textWidth(r.name, t.Name))
 	baseline := mid - (r.nameTop+r.nameBottom)/2
-
-	diamond(img, pad+orn/2, mid, orn/2)
-	text(img, r.name, t.Name, pad+orn+g, baseline, color.Gray{})
-	diamond(img, pad+orn+g+nameW+g+orn/2, mid, orn/2)
+	text(img, r.name, t.Name, pad, baseline, color.Gray{})
 
 	bw := float64(r.badgeW)
 	bh := float64(r.px(badgeHeight))
