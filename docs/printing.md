@@ -21,7 +21,7 @@ me the instructions for running the silhouette cutter" reads this file.
 | Registration marks   | 4 corner L marks, `cut.registration` in `proxies.toml`   |
 | Cutting mat          | 12 x 24 in                                               |
 | Cards per sheet      | 16 (4 x 4)                                               |
-| Cut settings         | Depth 7, pressure 24, speed 5, 7 passes, reverse on      |
+| Cut settings         | Depth 7, pressure 25, speed 5, 7 passes, reverse on      |
 | Mark search          | Start x = -5, y = -10, mark thickness 0.5, in `[cut]`    |
 | Label printer        | Brother P-touch CUBE Plus (PT-P710BT), USB, `PT_P710BT`  |
 | Label tape           | 12 mm TZe, 6 colors, in `data/sorcery/labels.toml`       |
