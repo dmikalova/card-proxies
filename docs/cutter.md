@@ -161,7 +161,7 @@ Sheet results:
 | 2-4   | Depth 7, pressure 23, 6 passes   | Good. Sheet 4: a few bottom row cards not through        |
 | 5     | Depth 7, pressure 24, 6 passes   | Almost perfect                                           |
 | 6     | Depth 7, pressure 24, 7 passes   | A few spots still not through                            |
-| 7     | Depth 7, pressure 26, 6 passes   | Not cut yet. First sheet cut one pass at a time          |
+| 7     | Depth 7, pressure 26, 6 passes   | Best cut yet. First sheet cut one pass at a time         |
 
 Add a row for each sheet. Step one setting for each sheet until a sheet cuts
 clean: passes first, then pressure, then depth. Keep `[cut]` and the equipment
