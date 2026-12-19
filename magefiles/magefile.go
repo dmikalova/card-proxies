@@ -531,37 +531,53 @@ func printLabels(pick func([]labels.Tag) ([]labels.Tag, error)) error {
 	in := bufio.NewReader(os.Stdin)
 	parts := job.ByTape()
 	for i, part := range parts {
-		tape := part.Tags[0].Tape()
-		fmt.Printf("\n[%d/%d] %s:\n", i+1, len(parts), tape)
+		fmt.Printf("\n[%d/%d] %s:\n", i+1, len(parts), part.Tags[0].Tape())
 		for _, t := range part.Tags {
 			fmt.Printf("  %s\n", t)
 		}
-		fmt.Printf(
-			"Load the %s (%d mm), then press Enter. Type s to skip, q to stop: ",
-			tape,
-			job.Tape.MM,
-		)
-		answer, err := in.ReadString('\n')
-		if err != nil {
-			return fmt.Errorf("read the answer: %w", err)
-		}
-		switch strings.ToLower(strings.TrimSpace(answer)) {
-		case "s":
-			continue
-		case "q":
-			return nil
-		}
-		data, err := part.Raster()
-		if err != nil {
-			return err
-		}
-		fmt.Printf("Printing on %s...\n", printer)
-		if err := ptouch.Send(printer, data); err != nil {
+		stop, err := printTape(in, printer, part)
+		if err != nil || stop {
 			return err
 		}
 	}
 	fmt.Println("\nDone.")
 	return nil
+}
+
+// printTape asks for the tape of the job, prints it, and prints it again
+// for each r. It reports whether the user typed q to stop.
+func printTape(in *bufio.Reader, printer string, part *labels.Job) (stop bool, err error) {
+	tape := part.Tags[0].Tape()
+	answer, err := ask(in, fmt.Sprintf(
+		"Load the %s (%d mm), then press Enter. Type s to skip, q to stop: ", tape, part.Tape.MM))
+	if err != nil || answer == "q" || answer == "s" {
+		return answer == "q", err
+	}
+	data, err := part.Raster()
+	if err != nil {
+		return false, err
+	}
+	for {
+		fmt.Printf("Printing on %s...\n", printer)
+		if err := ptouch.Send(printer, data); err != nil {
+			return false, err
+		}
+		answer, err := ask(in, fmt.Sprintf(
+			"Type r to reprint the %s, q to stop, or press Enter to go on: ", tape))
+		if err != nil || answer != "r" {
+			return answer == "q", err
+		}
+	}
+}
+
+// ask prints the prompt and gives the answer in lower case.
+func ask(in *bufio.Reader, prompt string) (string, error) {
+	fmt.Print(prompt)
+	answer, err := in.ReadString('\n')
+	if err != nil {
+		return "", fmt.Errorf("read the answer: %w", err)
+	}
+	return strings.ToLower(strings.TrimSpace(answer)), nil
 }
 
 func labelJob(pick func([]labels.Tag) ([]labels.Tag, error)) (*labels.Job, error) {

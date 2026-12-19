@@ -322,6 +322,7 @@ The print targets print one tape color at a time, in the order of
 
 - Load the tape, then press Enter to print that color.
 - Type `s` to skip that color, or `q` to stop.
+- After the color prints, type `r` to print it again, or press Enter to go on.
 
 Over USB, the target waits until CUPS finishes the job before it asks for the
 next tape.
