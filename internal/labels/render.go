@@ -28,9 +28,9 @@ const (
 	frameGap    = 0.03
 	frameInner  = 0.015
 	frameNotch  = 0.2
-	nameHeight  = 0.56
-	badgeHeight = 0.72
-	badgeText   = 0.50
+	nameHeight  = 0.68
+	badgeHeight = 0.76
+	badgeText   = 0.58
 	padding     = 0.22
 	gap         = 0.16
 	ornament    = 0.16
