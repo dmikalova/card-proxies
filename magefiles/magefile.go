@@ -494,6 +494,17 @@ func (Sorcery) PrintLabels(filter string) error {
 	})
 }
 
+// LabelPrinter adds the CUPS queue of the P-touch CUBE Plus on USB, which
+// sorcery:printLabels then finds. Connect the printer and turn it on first.
+func (Sorcery) LabelPrinter() error {
+	queue, err := ptouch.AddQueue()
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Added the CUPS queue %s. Next: mage sorcery:testLabels\n", queue)
+	return nil
+}
+
 // TestLabels prints 3 labels in one chain: the first label of the first,
 // a middle and the last [[label]] in labels.toml. Use it to check the
 // connection, the tape, the print direction and the cuts between labels.
@@ -514,7 +525,7 @@ func printLabels(pick func([]labels.Tag) ([]labels.Tag, error)) error {
 	}
 	printer := os.Getenv(printerEnv)
 	if printer == "" {
-		if printer, err = ptouch.FindPort(); err != nil {
+		if printer, err = ptouch.FindPrinter(); err != nil {
 			return err
 		}
 	}

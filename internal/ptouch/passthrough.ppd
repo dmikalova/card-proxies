@@ -1,0 +1,36 @@
+*PPD-Adobe: "4.3"
+*FormatVersion: "4.3"
+*FileVersion: "1.0"
+*LanguageVersion: English
+*LanguageEncoding: ISOLatin1
+*PCFileName: "PTOUCH.PPD"
+*Manufacturer: "Brother"
+*Product: "(PT-P710BT)"
+*ModelName: "Brother PT-P710BT passthrough"
+*ShortNickName: "PT-P710BT passthrough"
+*NickName: "Brother PT-P710BT passthrough"
+*PSVersion: "(3010.000) 0"
+*LanguageLevel: "3"
+*ColorDevice: False
+*DefaultColorSpace: Gray
+*FileSystem: False
+*Throughput: "1"
+*LandscapeOrientation: Plus90
+*TTRasterizer: Type42
+*cupsVersion: 2.2
+*cupsFilter2: "application/vnd.cups-raw application/octet-stream 0 -"
+*cupsFilter2: "application/octet-stream application/octet-stream 0 -"
+*OpenUI *PageSize/Media Size: PickOne
+*OrderDependency: 10 AnySetup *PageSize
+*DefaultPageSize: Tape
+*PageSize Tape/Tape: "<</PageSize[34 100]/ImagingBBox null>>setpagedevice"
+*CloseUI: *PageSize
+*OpenUI *PageRegion: PickOne
+*OrderDependency: 10 AnySetup *PageRegion
+*DefaultPageRegion: Tape
+*PageRegion Tape/Tape: "<</PageSize[34 100]/ImagingBBox null>>setpagedevice"
+*CloseUI: *PageRegion
+*DefaultImageableArea: Tape
+*ImageableArea Tape/Tape: "0 0 34 100"
+*DefaultPaperDimension: Tape
+*PaperDimension Tape/Tape: "34 100"

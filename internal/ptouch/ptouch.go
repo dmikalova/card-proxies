@@ -4,7 +4,9 @@ package ptouch
 
 import (
 	"bytes"
+	_ "embed"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"image"
 	"image/color"
@@ -165,16 +167,91 @@ func Send(printer string, job []byte) error {
 	return nil
 }
 
-// FindPort finds the Bluetooth serial port of a paired PT-P710BT.
-func FindPort() (string, error) {
+// Queue is the name of the CUPS queue that AddQueue makes.
+const Queue = "PT_P710BT"
+
+// usbURI starts the CUPS device URI of the printer on USB.
+const usbURI = "usb://Brother/PT-P710BT"
+
+// FindPrinter finds the Bluetooth serial port of a paired PT-P710BT, or else
+// a CUPS queue of the printer on USB.
+func FindPrinter() (string, error) {
 	ports, err := filepath.Glob("/dev/cu.PT-P710BT*")
 	if err != nil {
 		return "", fmt.Errorf("find the printer port: %w", err)
 	}
-	if len(ports) == 0 {
-		return "", fmt.Errorf(
-			"no /dev/cu.PT-P710BT* port: pair the printer over Bluetooth, or set the printer to a CUPS queue",
+	if len(ports) > 0 {
+		return ports[0], nil
+	}
+	out, err := exec.Command("lpstat", "-v").Output()
+	if err == nil {
+		for line := range strings.Lines(string(out)) {
+			// A line is "device for <queue>: <uri>".
+			queue, uri, ok := strings.Cut(strings.TrimPrefix(line, "device for "), ": ")
+			if ok && strings.HasPrefix(uri, usbURI) {
+				return queue, nil
+			}
+		}
+	}
+	return "", errors.New(
+		"no PT-P710BT: pair it over Bluetooth, or connect it over USB and run mage sorcery:labelPrinter",
+	)
+}
+
+// ppd makes CUPS send a job to the printer as it is. macOS refuses raw
+// queues, but a queue with a filter of cost 0 and no program does the same.
+//
+//go:embed passthrough.ppd
+var ppd []byte
+
+// AddQueue adds the CUPS queue of the printer on USB, and gives its name.
+func AddQueue() (string, error) {
+	out, err := exec.Command("lpinfo", "-v").Output()
+	if err != nil {
+		return "", fmt.Errorf("lpinfo -v: %w", err)
+	}
+	uri := ""
+	for line := range strings.Lines(string(out)) {
+		// A line is "<class> <uri>".
+		if _, u, ok := strings.Cut(
+			strings.TrimSpace(line),
+			" ",
+		); ok &&
+			strings.HasPrefix(u, usbURI) {
+			uri = u
+		}
+	}
+	if uri == "" {
+		return "", errors.New(
+			"no PT-P710BT on USB: connect it, turn it on, and allow the accessory to connect",
 		)
 	}
-	return ports[0], nil
+	f, err := os.CreateTemp("", "ptouch-*.ppd")
+	if err != nil {
+		return "", fmt.Errorf("make the PPD file: %w", err)
+	}
+	defer func() { _ = os.Remove(f.Name()) }()
+	if _, err := f.Write(ppd); err != nil {
+		_ = f.Close()
+		return "", fmt.Errorf("write %s: %w", f.Name(), err)
+	}
+	if err := f.Close(); err != nil {
+		return "", fmt.Errorf("close %s: %w", f.Name(), err)
+	}
+	cmd := exec.Command(
+		"lpadmin",
+		"-p",
+		Queue,
+		"-E",
+		"-v",
+		uri,
+		"-P",
+		f.Name(),
+		"-D",
+		"P-touch CUBE Plus",
+	)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return "", fmt.Errorf("lpadmin: %w: %s", err, out)
+	}
+	return Queue, nil
 }

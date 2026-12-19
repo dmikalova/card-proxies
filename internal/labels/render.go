@@ -48,6 +48,8 @@ type renderer struct {
 	// baseline. One baseline for all names lines up a row of labels.
 	nameTop, nameBottom float64
 	badgeCap            float64
+	// badgeW is the width of every badge: the width of the widest range.
+	badgeW int
 }
 
 func newRenderer(height int, tags []Tag) (*renderer, error) {
@@ -91,6 +93,11 @@ func newRenderer(height int, tags []Tag) (*renderer, error) {
 	r.badgeCap = capHeight * badgeSize / measureSize
 	if r.badge, err = newFace(badgeFont, badgeSize); err != nil {
 		return nil, err
+	}
+	for _, t := range tags {
+		if t.Range != "" {
+			r.badgeW = max(r.badgeW, r.badgeWidth(t.Range))
+		}
 	}
 	return r, nil
 }
@@ -136,16 +143,16 @@ func (r *renderer) badgeWidth(s string) int {
 
 // naturalWidth is the shortest label that holds the tag.
 func (r *renderer) naturalWidth(t Tag) int {
-	w := 2*r.px(padding) + r.px(ornament) + r.px(gap) + r.textWidth(r.name, t.Name)
+	w := 2*r.px(padding) + 2*r.px(ornament) + 2*r.px(gap) + r.textWidth(r.name, t.Name)
 	if t.Range == "" {
-		return w + r.px(gap) + r.px(ornament)
+		return w
 	}
-	return w + 2*r.px(gap) + r.badgeWidth(t.Range)
+	return w + r.px(gap) + r.badgeW
 }
 
-// render draws the tag on a label of length dots: a frame, a diamond, the
-// name and, on the right, the range in a pill like a mana cost. A tag with
-// no range centers the name between two diamonds.
+// render draws the tag on a label of length dots: a frame, the name between
+// two diamonds and, on the right, the range in a pill like a mana cost. All
+// pills have the same width.
 func (r *renderer) render(t Tag, length int) *image.Gray {
 	img := image.NewGray(image.Rect(0, 0, length, r.height))
 	draw.Draw(img, img.Bounds(), image.White, image.Point{}, draw.Src)
@@ -161,18 +168,14 @@ func (r *renderer) render(t Tag, length int) *image.Gray {
 	nameW := float64(r.textWidth(r.name, t.Name))
 	baseline := mid - (r.nameTop+r.nameBottom)/2
 
+	diamond(img, pad+orn/2, mid, orn/2)
+	text(img, r.name, t.Name, pad+orn+g, baseline, color.Gray{})
+	diamond(img, pad+orn+g+nameW+g+orn/2, mid, orn/2)
 	if t.Range == "" {
-		x := (l - nameW) / 2
-		diamond(img, x-g-orn/2, mid, orn/2)
-		diamond(img, x+nameW+g+orn/2, mid, orn/2)
-		text(img, r.name, t.Name, x, baseline, color.Gray{})
 		return img
 	}
 
-	diamond(img, pad+orn/2, mid, orn/2)
-	text(img, r.name, t.Name, pad+orn+g, baseline, color.Gray{})
-
-	bw := float64(r.badgeWidth(t.Range))
+	bw := float64(r.badgeW)
 	bh := float64(r.px(badgeHeight))
 	bx := l - pad - bw
 	fill(img, func(x, y float64) bool {
