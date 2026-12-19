@@ -295,7 +295,7 @@ The next run skips the recorded cards.
 
 ## Print the box labels
 
-The labels use Grenze Gotisch Bold for the card type and Cinzel Bold for the
+The labels use Grenze Gotisch Bold for the card type and Cinzel Black for the
 range. Both fonts are in `internal/labels/fonts/`, under the SIL Open Font
 License.
 

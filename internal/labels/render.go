@@ -15,21 +15,23 @@ import (
 	"golang.org/x/image/math/fixed"
 )
 
-// The fonts are static Bold instances of the variable Google Fonts, under
+// The fonts are static instances of the variable Google Fonts, under
 // the SIL Open Font License in the same directory. Grenze Gotisch is close
 // to the card titles of Sorcery. Cinzel keeps X and the digits legible.
 //
-//go:embed fonts/GrenzeGotisch-Bold.ttf fonts/Cinzel-Bold.ttf
+//go:embed fonts/GrenzeGotisch-Bold.ttf fonts/Cinzel-Black.ttf
 var fonts embed.FS
 
 // Proportions of the label height.
 const (
-	frameStroke = 0.035
-	frameRadius = 0.22
+	frameOuter  = 0.045
+	frameGap    = 0.03
+	frameInner  = 0.015
+	frameNotch  = 0.2
 	nameHeight  = 0.56
-	badgeHeight = 0.64
-	badgeText   = 0.40
-	padding     = 0.20
+	badgeHeight = 0.72
+	badgeText   = 0.50
+	padding     = 0.22
 	gap         = 0.16
 	ornament    = 0.16
 )
@@ -53,7 +55,7 @@ func newRenderer(height int, tags []Tag) (*renderer, error) {
 	if err != nil {
 		return nil, err
 	}
-	badgeFont, err := loadFont("fonts/Cinzel-Bold.ttf")
+	badgeFont, err := loadFont("fonts/Cinzel-Black.ttf")
 	if err != nil {
 		return nil, err
 	}
@@ -151,12 +153,7 @@ func (r *renderer) render(t Tag, length int) *image.Gray {
 	l := float64(length)
 	mid := h / 2
 
-	stroke := math.Max(1, math.Round(frameStroke*h))
-	radius := frameRadius * h
-	fill(img, func(x, y float64) bool {
-		return inRoundRect(x, y, 0, 0, l, h, radius) &&
-			!inRoundRect(x, y, stroke, stroke, l-stroke, h-stroke, radius-stroke)
-	}, color.Gray{})
+	r.frame(img)
 
 	pad := float64(r.px(padding))
 	orn := float64(r.px(ornament))
@@ -185,6 +182,41 @@ func (r *renderer) render(t Tag, length int) *image.Gray {
 	tw := float64(r.textWidth(r.badge, label))
 	text(img, r.badge, label, bx+(bw-tw)/2, mid+r.badgeCap/2, color.Gray{Y: 0xff})
 	return img
+}
+
+// frame draws a double rule, thick outside and thin inside, with concave
+// corners like an old plaque, and a diamond in each corner notch.
+func (r *renderer) frame(img *image.Gray) {
+	h := float64(r.height)
+	l := float64(img.Bounds().Dx())
+	outer := math.Max(1, math.Round(frameOuter*h))
+	inner := outer + math.Max(1, math.Round(frameGap*h))
+	thin := inner + math.Max(1, math.Round(frameInner*h))
+	notch := frameNotch * h
+	fill(img, func(x, y float64) bool {
+		return inPlaque(x, y, l, h, notch, 0) && !inPlaque(x, y, l, h, notch, outer) ||
+			inPlaque(x, y, l, h, notch, inner) && !inPlaque(x, y, l, h, notch, thin)
+	}, color.Gray{})
+	size := notch * 0.26
+	for _, c := range [][2]float64{{0, 0}, {l, 0}, {0, h}, {l, h}} {
+		dx := math.Copysign(notch*0.42, l/2-c[0])
+		dy := math.Copysign(notch*0.42, h/2-c[1])
+		diamond(img, c[0]+dx, c[1]+dy, size)
+	}
+}
+
+// inPlaque reports whether a point is inside the l by h plaque, inset by d.
+// Each corner is cut by a circle of radius notch around the corner.
+func inPlaque(x, y, l, h, notch, d float64) bool {
+	if x < d || x > l-d || y < d || y > h-d {
+		return false
+	}
+	for _, c := range [][2]float64{{0, 0}, {l, 0}, {0, h}, {l, h}} {
+		if math.Hypot(x-c[0], y-c[1]) < notch+d {
+			return false
+		}
+	}
+	return true
 }
 
 func text(img *image.Gray, face font.Face, s string, x, baseline float64, c color.Gray) {
