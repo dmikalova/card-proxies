@@ -189,7 +189,8 @@ func CachedImage(
 
 // CachedTCGplayerImage downloads the TCGplayer image of the entry's printing
 // into cacheDir, unless it is there already, and rounds its corners with
-// the mask. It returns the image path and size.
+// the mask. It turns a Site a half turn, to match the official images. It
+// returns the image path and size.
 func CachedTCGplayerImage(
 	ctx context.Context,
 	client *http.Client,
@@ -198,8 +199,43 @@ func CachedTCGplayerImage(
 	product TCGplayerProduct,
 	mask *CornerMask,
 ) (string, ImageInfo, error) {
-	path := filepath.Join(cacheDir, e.Printing+"-tcgplayer.png")
-	return cachedImage(ctx, client, path, e.Name, product.ImageURL(), mask.Round)
+	if !e.Atlas() {
+		path := filepath.Join(cacheDir, e.Printing+"-tcgplayer.png")
+		return cachedImage(ctx, client, path, e.Name, product.ImageURL(), mask.Round)
+	}
+	// The name differs from the unturned image, so that a cache from before the turn is not used.
+	path := filepath.Join(cacheDir, e.Printing+"-tcgplayer-turned.png")
+	turn := func(data []byte) ([]byte, error) {
+		rounded, err := mask.Round(data)
+		if err != nil {
+			return nil, err
+		}
+		return halfTurnPNG(rounded)
+	}
+	return cachedImage(ctx, client, path, e.Name, product.ImageURL(), turn)
+}
+
+// halfTurnPNG turns a PNG image a half turn and encodes it as PNG.
+func halfTurnPNG(data []byte) ([]byte, error) {
+	img, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, fmt.Errorf("decode the card image: %w", err)
+	}
+	b := img.Bounds()
+	src := image.NewNRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
+	draw.Draw(src, src.Bounds(), img, b.Min, draw.Src)
+	w, h := b.Dx(), b.Dy()
+	dst := image.NewNRGBA(src.Bounds())
+	for y := range h {
+		for x := range w {
+			dst.SetNRGBA(w-1-x, h-1-y, src.NRGBAAt(x, y))
+		}
+	}
+	var out bytes.Buffer
+	if err := png.Encode(&out, dst); err != nil {
+		return nil, fmt.Errorf("encode the card image: %w", err)
+	}
+	return out.Bytes(), nil
 }
 
 // cachedImage downloads url to path, through transform if it is not nil,

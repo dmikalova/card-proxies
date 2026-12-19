@@ -65,6 +65,24 @@ func TestRotateCounterclockwise(t *testing.T) {
 	}
 }
 
+func TestHalfTurnPNG(t *testing.T) {
+	data, err := halfTurnPNG(pngBytes(t, 3, 2))
+	if err != nil {
+		t.Fatalf("halfTurnPNG: %v", err)
+	}
+	img, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if img.Bounds().Dx() != 3 || img.Bounds().Dy() != 2 {
+		t.Fatalf("size = %v, want 3x2", img.Bounds())
+	}
+	// A half turn moves the top-left pixel to the bottom right.
+	if r, _, _, _ := img.At(2, 1).RGBA(); r != 0xffff {
+		t.Error("the top-left pixel did not move to the bottom right")
+	}
+}
+
 func TestLoadBacks(t *testing.T) {
 	dir := t.TempDir()
 	backs, err := LoadBacks(dir)
