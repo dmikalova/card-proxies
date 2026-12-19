@@ -47,3 +47,8 @@ color = "yellow"
 name = "Sites"
 ranges = ["A-D", "E-L", "M-R", "S-Z"]
 color = "green"
+
+[[label]]
+name = "Notes"
+color = "black"
+ink = "white"
