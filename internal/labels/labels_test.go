@@ -13,10 +13,52 @@ func testConfig() *Config {
 	return &Config{
 		Tape: 12,
 		Labels: []Label{
-			{Name: "Avatars"},
-			{Name: "Magics", Ranges: []string{"X/0", "7+"}},
+			{Name: "Avatars", Color: "Black", Ink: "white"},
+			{Name: "Magics", Ranges: []string{"X/0", "7+"}, Color: "purple"},
 			{Name: "Sites", Ranges: []string{"A-D"}},
 		},
+	}
+}
+
+func TestByTape(t *testing.T) {
+	cfg := testConfig()
+	cfg.Labels = append(cfg.Labels, Label{Name: "Auras", Ranges: []string{"3"}, Color: "purple"})
+	job, err := NewJob(cfg, cfg.Tags())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, part := range job.ByTape() {
+		names := part.Tags[0].Tape() + ":"
+		for i, tag := range part.Tags {
+			names += " " + tag.String()
+			if part.Images[i] == nil {
+				t.Errorf("%s has no image", tag)
+			}
+		}
+		got = append(got, names)
+	}
+	want := []string{
+		"black tape with white ink: Avatars",
+		"purple tape: Magics - X/0 Magics - 7+ Auras - 3",
+		"white tape: Sites - A-D",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("ByTape = %q, want %q", got, want)
+	}
+}
+
+func TestLoadColors(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "labels.toml")
+	if err := os.WriteFile(
+		path,
+		[]byte("tape = 12\n[[label]]\nname = \"Sites\"\ncolor = \"plaid\"\n"),
+		0o644,
+	); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(path); err == nil {
+		t.Error("plaid tape: no error")
 	}
 }
 

@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 )
 
 const (
@@ -161,10 +162,44 @@ func Send(printer string, job []byte) error {
 	}
 	cmd := exec.Command("lp", "-d", printer, "-o", "raw")
 	cmd.Stdin = bytes.NewReader(job)
-	if out, err := cmd.CombinedOutput(); err != nil {
+	out, err := cmd.CombinedOutput()
+	if err != nil {
 		return fmt.Errorf("lp -d %s: %w: %s", printer, err, out)
 	}
-	return nil
+	return waitJob(printer, string(out))
+}
+
+// jobWait is the longest wait for a CUPS job to print.
+const jobWait = 5 * time.Minute
+
+// waitJob waits until CUPS finishes the job that lp gave as "request id is
+// <id> (1 file(s))". The caller can then ask for a tape change.
+func waitJob(printer, lpOut string) error {
+	_, rest, ok := strings.Cut(lpOut, "request id is ")
+	if !ok {
+		return nil
+	}
+	id, _, _ := strings.Cut(rest, " ")
+	deadline := time.Now().Add(jobWait)
+	for time.Now().Before(deadline) {
+		out, err := exec.Command("lpstat", "-o", printer).Output()
+		if err != nil {
+			return fmt.Errorf("lpstat -o %s: %w", printer, err)
+		}
+		if !slices.ContainsFunc(
+			strings.Fields(string(out)),
+			func(f string) bool { return f == id },
+		) {
+			return nil
+		}
+		time.Sleep(time.Second)
+	}
+	return fmt.Errorf(
+		"job %s did not print in %s: check the printer and lpstat -o %s",
+		id,
+		jobWait,
+		printer,
+	)
 }
 
 // Queue is the name of the CUPS queue that AddQueue makes.

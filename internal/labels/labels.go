@@ -3,6 +3,7 @@
 package labels
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"image"
@@ -33,12 +34,51 @@ type Config struct {
 type Label struct {
 	Name   string   `toml:"name"`
 	Ranges []string `toml:"ranges"`
+	// Color is the TZe tape color, such as "orange". Empty is white.
+	Color string `toml:"color"`
+	// Ink is the print color of the tape. Empty is black.
+	Ink string `toml:"ink"`
 }
 
-// Tag is one printed label: a name and a range, which can be empty.
+// Tag is one printed label: a name and a range, which can be empty, on a
+// tape color with an ink color.
 type Tag struct {
 	Name  string
 	Range string
+	Color string
+	Ink   string
+}
+
+// tapeColors are the preview colors of the TZe tape colors.
+var tapeColors = map[string]color.RGBA{
+	"white":  {R: 0xfb, G: 0xfa, B: 0xf6, A: 0xff},
+	"black":  {R: 0x22, G: 0x22, B: 0x22, A: 0xff},
+	"orange": {R: 0xf2, G: 0x8a, B: 0x2e, A: 0xff},
+	"purple": {R: 0x8f, G: 0x6b, B: 0xc0, A: 0xff},
+	"pink":   {R: 0xf3, G: 0xa5, B: 0xc6, A: 0xff},
+	"yellow": {R: 0xf6, G: 0xd8, B: 0x4c, A: 0xff},
+	"green":  {R: 0x7c, G: 0xbf, B: 0x5f, A: 0xff},
+	"blue":   {R: 0x6a, G: 0xaf, B: 0xe6, A: 0xff},
+	"red":    {R: 0xe0, G: 0x4b, B: 0x43, A: 0xff},
+	"silver": {R: 0xc4, G: 0xc6, B: 0xc8, A: 0xff},
+}
+
+// inkColors are the preview colors of the TZe print colors.
+var inkColors = map[string]color.RGBA{
+	"black": {R: 0x1a, G: 0x1a, B: 0x1a, A: 0xff},
+	"white": {R: 0xfb, G: 0xfa, B: 0xf6, A: 0xff},
+	"gold":  {R: 0xc9, G: 0xa2, B: 0x4a, A: 0xff},
+	"red":   {R: 0xc8, G: 0x2b, B: 0x2b, A: 0xff},
+	"blue":  {R: 0x22, G: 0x4f, B: 0xa8, A: 0xff},
+}
+
+// Tape is the tape and ink of the tag, such as "orange tape" or "black
+// tape with white ink".
+func (t Tag) Tape() string {
+	if t.Ink == "black" {
+		return t.Color + " tape"
+	}
+	return t.Color + " tape with " + t.Ink + " ink"
 }
 
 func (t Tag) String() string {
@@ -81,6 +121,14 @@ func Load(path string) (*Config, error) {
 	if len(cfg.Labels) == 0 {
 		return nil, fmt.Errorf("%s has no [[label]]", path)
 	}
+	for _, t := range cfg.Tags() {
+		if _, ok := tapeColors[t.Color]; !ok {
+			return nil, fmt.Errorf("%s: %s: unknown tape color %q", path, t.Name, t.Color)
+		}
+		if _, ok := inkColors[t.Ink]; !ok {
+			return nil, fmt.Errorf("%s: %s: unknown ink color %q", path, t.Name, t.Ink)
+		}
+	}
 	return &cfg, nil
 }
 
@@ -88,11 +136,13 @@ func Load(path string) (*Config, error) {
 func (c *Config) Tags() []Tag {
 	var tags []Tag
 	for _, l := range c.Labels {
+		tape := cmp.Or(strings.ToLower(l.Color), "white")
+		ink := cmp.Or(strings.ToLower(l.Ink), "black")
 		if len(l.Ranges) == 0 {
-			tags = append(tags, Tag{Name: l.Name})
+			tags = append(tags, Tag{Name: l.Name, Color: tape, Ink: ink})
 		}
 		for _, r := range l.Ranges {
-			tags = append(tags, Tag{Name: l.Name, Range: r})
+			tags = append(tags, Tag{Name: l.Name, Range: r, Color: tape, Ink: ink})
 		}
 	}
 	return tags
@@ -174,6 +224,24 @@ func NewJob(cfg *Config, tags []Tag) (*Job, error) {
 	return job, nil
 }
 
+// ByTape splits the job into one job for each tape and ink, in the order
+// that each tape first comes in the job.
+func (j *Job) ByTape() []*Job {
+	var jobs []*Job
+	index := map[string]*Job{}
+	for i, t := range j.Tags {
+		part, ok := index[t.Tape()]
+		if !ok {
+			part = &Job{Tape: j.Tape}
+			index[t.Tape()] = part
+			jobs = append(jobs, part)
+		}
+		part.Tags = append(part.Tags, t)
+		part.Images = append(part.Images, j.Images[i])
+	}
+	return jobs
+}
+
 // Raster is the print job of the labels.
 func (j *Job) Raster() ([]byte, error) {
 	return ptouch.Raster(j.Tape, j.Images)
@@ -186,9 +254,7 @@ func (j *Job) LengthMM() float64 {
 
 // Colors of the preview.
 var (
-	tapeColor = color.RGBA{R: 0xfb, G: 0xfa, B: 0xf6, A: 0xff}
-	inkColor  = color.RGBA{R: 0x1a, G: 0x1a, B: 0x1a, A: 0xff}
-	gapColor  = color.RGBA{R: 0x9a, G: 0x92, B: 0x86, A: 0xff}
+	gapColor = color.RGBA{R: 0x9a, G: 0x92, B: 0x86, A: 0xff}
 )
 
 const (
@@ -202,15 +268,17 @@ const (
 
 // preview draws one cut label on the full tape width, as it prints: only
 // the dots that the printer prints.
-func (j *Job) preview(img *image.Gray) *image.RGBA {
+func (j *Job) preview(i int) *image.RGBA {
+	img := j.Images[i]
+	tape, ink := tapeColors[j.Tags[i].Color], inkColors[j.Tags[i].Ink]
 	b := img.Bounds()
 	out := image.NewRGBA(image.Rect(0, 0, b.Dx()+2*feedDots, j.Tape.WidthDots()))
-	draw.Draw(out, out.Bounds(), image.NewUniform(tapeColor), image.Point{}, draw.Src)
+	draw.Draw(out, out.Bounds(), image.NewUniform(tape), image.Point{}, draw.Src)
 	top := (j.Tape.WidthDots() - j.Tape.Dots) / 2
 	for y := b.Min.Y; y < b.Max.Y; y++ {
 		for x := b.Min.X; x < b.Max.X; x++ {
 			if ptouch.Dark(img.GrayAt(x, y)) {
-				out.Set(feedDots+x-b.Min.X, top+y-b.Min.Y, inkColor)
+				out.Set(feedDots+x-b.Min.X, top+y-b.Min.Y, ink)
 			}
 		}
 	}
@@ -220,14 +288,14 @@ func (j *Job) preview(img *image.Gray) *image.RGBA {
 // sheet lays out the previews of all labels, with one row for each name.
 func (j *Job) sheet() *image.RGBA {
 	var rows [][]*image.RGBA
-	for i, img := range j.Images {
+	for i := range j.Images {
 		if i == 0 || j.Tags[i].Name != j.Tags[i-1].Name {
 			rows = append(rows, nil)
 		}
-		rows[len(rows)-1] = append(rows[len(rows)-1], j.preview(img))
+		rows[len(rows)-1] = append(rows[len(rows)-1], j.preview(i))
 	}
 	// All labels have the same size.
-	size := j.preview(j.Images[0]).Bounds().Size()
+	size := rows[0][0].Bounds().Size()
 	cols := 0
 	for _, row := range rows {
 		cols = max(cols, len(row))
@@ -251,10 +319,10 @@ func (j *Job) WritePreviews(dir string) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return fmt.Errorf("make %s: %w", dir, err)
 	}
-	for i, img := range j.Images {
+	for i := range j.Images {
 		if err := writePNG(
 			filepath.Join(dir, j.Tags[i].File()),
-			scale(j.preview(img)),
+			scale(j.preview(i)),
 		); err != nil {
 			return err
 		}

@@ -24,7 +24,7 @@ me the instructions for running the silhouette cutter" reads this file.
 | Cut settings         | Depth 7, pressure 24, speed 5, 7 passes, reverse on      |
 | Mark search          | Start x = -5, y = -10, mark thickness 0.5, in `[cut]`    |
 | Label printer        | Brother P-touch CUBE Plus (PT-P710BT), USB, `PT_P710BT`  |
-| Label tape           | 12 mm TZe, `tape` in `data/sorcery/labels.toml`          |
+| Label tape           | 12 mm TZe, 6 colors, in `data/sorcery/labels.toml`       |
 
 The back offset is correct only for this printer, paper, feed and flip. If one
 of them changes, calibrate again (see [Calibrate](#calibrate)).
@@ -300,10 +300,11 @@ range. Both fonts are in `internal/labels/fonts/`, under the SIL Open Font
 License.
 
 1. Edit `data/sorcery/labels.toml`. Each `[[label]]` prints one label for
-   each of its `ranges`, or one label with the name only.
+   each of its `ranges`, or one label with the name only. Its `color` is the
+   TZe tape color, and its `ink` is the print color of that tape.
 2. Run `mage sorcery:labels`, and look at `runs/labels/labels.png`. Each
    square of 4 x 4 pixels is one printer dot.
-3. Load the TZe tape of `tape` in the printer, and turn on the printer.
+3. Turn on the printer.
 4. Connect the printer over USB, and allow the accessory to connect. Run
    `mage sorcery:labelPrinter` one time. It adds the CUPS queue `PT_P710BT`,
    which sends each job to the printer as it is. The print targets find the
@@ -315,6 +316,24 @@ License.
    - the printer cuts between the labels and after the last label.
 6. Run `mage sorcery:printLabels all`, or give a part of the label text, such
    as `Minions` or `"Sites - A-D"`. The printer cuts after each label.
+
+The print targets print one tape color at a time, in the order of
+`labels.toml`. Before each color, the target names the tape and waits:
+
+- Load the tape, then press Enter to print that color.
+- Type `s` to skip that color, or `q` to stop.
+
+Over USB, the target waits until CUPS finishes the job before it asks for the
+next tape.
+
+| Label     | Tape   | Ink   |
+| --------- | ------ | ----- |
+| Avatars   | Black  | White |
+| Minions   | Orange | Black |
+| Magics    | Purple | Black |
+| Auras     | Pink   | Black |
+| Artifacts | Yellow | Black |
+| Sites     | Green  | Black |
 
 macOS refuses raw CUPS queues (`lpadmin -m raw`). The queue uses
 `internal/ptouch/passthrough.ppd` instead: its filter has no program, so CUPS

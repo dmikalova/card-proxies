@@ -8,25 +8,37 @@ tape = 12
 # each label as long as the longest one.
 length = 0
 
+# Each [[label]] prints on the TZe tape of its color: white, black, orange,
+# purple, pink, yellow, green, blue, red or silver. ink is the print color of
+# that tape: black (the default), white, gold, red or blue. The print targets
+# print one color at a time, and wait for a tape change between colors.
+
 [[label]]
 name = "Avatars"
+color = "black"
+ink = "white"
 
 [[label]]
 name = "Minions"
 ranges = ["0-1", "2", "3", "4", "5", "6", "7+"]
+color = "orange"
 
 [[label]]
 name = "Magics"
 ranges = ["X/0", "1", "2", "3", "4", "5", "6", "7+"]
+color = "purple"
 
 [[label]]
 name = "Auras"
 ranges = ["1-2", "3", "4", "5+"]
+color = "pink"
 
 [[label]]
 name = "Artifacts"
 ranges = ["0-1", "2", "3", "4", "5+"]
+color = "yellow"
 
 [[label]]
 name = "Sites"
 ranges = ["A-D", "E-L", "M-R", "S-Z"]
+color = "green"

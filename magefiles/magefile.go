@@ -5,6 +5,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
@@ -514,12 +515,10 @@ func (Sorcery) TestLabels() error {
 	})
 }
 
+// printLabels prints one job for each tape color. Before each job, it asks
+// for the tape and waits for Enter.
 func printLabels(pick func([]labels.Tag) ([]labels.Tag, error)) error {
 	job, err := labelJob(pick)
-	if err != nil {
-		return err
-	}
-	data, err := job.Raster()
 	if err != nil {
 		return err
 	}
@@ -529,11 +528,40 @@ func printLabels(pick func([]labels.Tag) ([]labels.Tag, error)) error {
 			return err
 		}
 	}
-	for _, t := range job.Tags {
-		fmt.Println(t)
+	in := bufio.NewReader(os.Stdin)
+	parts := job.ByTape()
+	for i, part := range parts {
+		tape := part.Tags[0].Tape()
+		fmt.Printf("\n[%d/%d] %s:\n", i+1, len(parts), tape)
+		for _, t := range part.Tags {
+			fmt.Printf("  %s\n", t)
+		}
+		fmt.Printf(
+			"Load the %s (%d mm), then press Enter. Type s to skip, q to stop: ",
+			tape,
+			job.Tape.MM,
+		)
+		answer, err := in.ReadString('\n')
+		if err != nil {
+			return fmt.Errorf("read the answer: %w", err)
+		}
+		switch strings.ToLower(strings.TrimSpace(answer)) {
+		case "s":
+			continue
+		case "q":
+			return nil
+		}
+		data, err := part.Raster()
+		if err != nil {
+			return err
+		}
+		fmt.Printf("Printing on %s...\n", printer)
+		if err := ptouch.Send(printer, data); err != nil {
+			return err
+		}
 	}
-	fmt.Printf("Sending %d labels to %s. Load %d mm tape.\n", len(job.Tags), printer, job.Tape.MM)
-	return ptouch.Send(printer, data)
+	fmt.Println("\nDone.")
+	return nil
 }
 
 func labelJob(pick func([]labels.Tag) ([]labels.Tag, error)) (*labels.Job, error) {
