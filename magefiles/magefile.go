@@ -335,7 +335,7 @@ func sendCut(
 		return fmt.Errorf("make %s: %w", dir, err)
 	}
 	svg := filepath.Join(dir, name+".svg")
-	if err := os.WriteFile(svg, sorcery.CutSVG(sheet), 0o644); err != nil {
+	if err := os.WriteFile(svg, sorcery.CutSVG(sheet, c.Passes, c.Reverse), 0o644); err != nil {
 		return fmt.Errorf("write the cut lines: %w", err)
 	}
 	driver, python, err := inkscapeSilhouette()

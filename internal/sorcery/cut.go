@@ -27,10 +27,11 @@ type CutConfig struct {
 	Pressure int `toml:"pressure"`
 	// Speed is 1 to 30.
 	Speed int `toml:"speed"`
-	// Passes is the number of times to cut each line, 1 to 8.
+	// Passes is the number of times to cut each line, 1 to 8. Each pass cuts
+	// every card before the next pass starts.
 	Passes int `toml:"passes"`
-	// Reverse cuts every second pass in the other direction, so that each
-	// edge is cut both ways.
+	// Reverse cuts every second pass around each card in the other direction,
+	// so that each edge is cut both ways.
 	Reverse bool `toml:"reverse"`
 	// SearchMarginX and SearchMarginY are how far left of and above the first
 	// registration mark the mark search starts, in mm. A negative value starts
@@ -395,46 +396,93 @@ func (tc *TestCut) apply(changes string) error {
 }
 
 // CutSVG draws the sheet's card outlines with rounded corners, one path per
-// card. The SVG is the size of the paper, with 1 user unit to 1 mm.
-func CutSVG(s *Sheet) []byte {
+// card and pass. The SVG is the size of the paper, with 1 user unit to 1 mm.
+//
+// Each pass cuts every card once before the next pass starts, so that every
+// edge gets its first passes while the sheet is whole and holds to the mat.
+// Every second pass takes the cards in the reverse order. Each pass starts
+// each card at its next corner, so that the blade does not set down and lift
+// at the same spot in every pass. With reverse, every second pass cuts each
+// card the other way around.
+func CutSVG(s *Sheet, passes int, reverse bool) []byte {
 	var b strings.Builder
 	fmt.Fprintf(&b, `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="%smm" height="%smm" viewBox="0 0 %s %s">
 <g id="cut" fill="none" stroke="#ff0000" stroke-width="0.25">
 `, num(s.Width), num(s.Height), num(s.Width), num(s.Height))
-	r := s.Radius
-	for i, c := range s.Cards {
-		right, bottom := c.X+c.Width, c.Y+c.Height
-		fmt.Fprintf(
-			&b,
-			`<path id="card-%d" d="M %s %s H %s A %s %s 0 0 1 %s %s V %s A %s %s 0 0 1 %s %s H %s A %s %s 0 0 1 %s %s V %s A %s %s 0 0 1 %s %s Z"/>`+"\n",
-			i+1,
-			num(c.X+r),
-			num(c.Y),
-			num(right-r),
-			num(r),
-			num(r),
-			num(right),
-			num(c.Y+r),
-			num(bottom-r),
-			num(r),
-			num(r),
-			num(right-r),
-			num(bottom),
-			num(c.X+r),
-			num(r),
-			num(r),
-			num(c.X),
-			num(bottom-r),
-			num(c.Y+r),
-			num(r),
-			num(r),
-			num(c.X+r),
-			num(c.Y),
-		)
+	for pass := range passes {
+		order := make([]int, len(s.Cards))
+		for i := range order {
+			order[i] = i
+		}
+		if pass%2 == 1 {
+			slices.Reverse(order)
+		}
+		for _, i := range order {
+			fmt.Fprintf(&b, `<path id="pass-%d-card-%d" d="%s"/>`+"\n",
+				pass+1, i+1, cardPath(s.Cards[i], s.Radius, pass%4, reverse && pass%2 == 1))
+		}
 	}
 	b.WriteString("</g>\n</svg>\n")
 	return []byte(b.String())
+}
+
+type point struct{ x, y float64 }
+
+// cutSegment is a straight edge, or a corner arc of the card radius.
+type cutSegment struct {
+	from, to point
+	arc      bool
+}
+
+// cardPath gives the SVG path data of one card outline. It starts where the
+// arc of corner meets the next edge clockwise: 0 is the top left corner, then
+// top right, bottom right and bottom left. ccw cuts it counterclockwise.
+func cardPath(c Rect, r float64, corner int, ccw bool) string {
+	right, bottom := c.X+c.Width, c.Y+c.Height
+	// edges[i] runs clockwise from the end of corner i's arc to the start of
+	// the next corner's arc.
+	edges := [4][2]point{
+		{{c.X + r, c.Y}, {right - r, c.Y}},
+		{{right, c.Y + r}, {right, bottom - r}},
+		{{right - r, bottom}, {c.X + r, bottom}},
+		{{c.X, bottom - r}, {c.X, c.Y + r}},
+	}
+	var segs []cutSegment
+	for j := range 4 {
+		i := (corner + j) % 4
+		next := edges[(i+1)%4][0]
+		segs = append(segs,
+			cutSegment{from: edges[i][0], to: edges[i][1]},
+			cutSegment{from: edges[i][1], to: next, arc: true})
+	}
+	sweep := 1
+	if ccw {
+		slices.Reverse(segs)
+		for k := range segs {
+			segs[k].from, segs[k].to = segs[k].to, segs[k].from
+		}
+		sweep = 0
+	}
+	var d strings.Builder
+	fmt.Fprintf(&d, "M %s %s", num(segs[0].from.x), num(segs[0].from.y))
+	for _, sg := range segs {
+		if sg.arc {
+			fmt.Fprintf(
+				&d,
+				" A %s %s 0 0 %d %s %s",
+				num(r),
+				num(r),
+				sweep,
+				num(sg.to.x),
+				num(sg.to.y),
+			)
+		} else {
+			fmt.Fprintf(&d, " L %s %s", num(sg.to.x), num(sg.to.y))
+		}
+	}
+	d.WriteString(" Z")
+	return d.String()
 }
 
 // CutMode selects what mage sorcery:cut sends.
@@ -471,8 +519,10 @@ func CutArgs(c *CutConfig, s *Sheet, svgPath, logPath string, mode CutMode) []st
 		flag("depth", c.Depth),
 		flag("pressure", c.Pressure),
 		flag("speed", c.Speed),
-		flag("multipass", c.Passes),
-		flag("reversetoggle", c.Reverse),
+		// CutSVG writes each pass as its own paths. Keep them in the SVG order.
+		flag("multipass", 1),
+		flag("reversetoggle", false),
+		flag("strategy", "zorder"),
 		flag("preview", false),
 		flag("wait_done", true),
 		flag("logfile", logPath),

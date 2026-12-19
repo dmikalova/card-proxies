@@ -13,12 +13,29 @@ reasons and the test results.
 2. Place the cards from `assets/layouts.json` in the silhouette-card-maker
    checkout. `internal/sorcery/cut.go` copies the pixel math of
    `page_manager.py`, so the cut lines land on the printed card edges.
-3. Write the card outlines to an SVG, 1 user unit to 1 mm.
+3. Write the card outlines to an SVG, 1 user unit to 1 mm. The SVG has one
+   path for each card and pass, in the cut order (see [Cut order](#cut-order)).
 4. Run `sendto_silhouette.py` from the inkscape-silhouette checkout, with the
-   `[cut]` settings as flags. The driver log goes next to the SVG.
+   `[cut]` settings as flags. The driver log goes next to the SVG. The driver
+   gets 1 pass and `--strategy=zorder`, so it cuts the paths in the SVG order.
 
 The cut lines come from the layout, not from the staged run. A sheet from a
 deleted run can still be cut.
+
+## Cut order
+
+Each pass cuts all the cards before the next pass starts:
+
+- Every second pass cuts the cards in the reverse order.
+- Each pass starts each card at its next corner: top left, top right, bottom
+  right, bottom left, then top left again.
+- With `reverse`, every second pass cuts each card counterclockwise.
+
+Before this order, the driver cut all the passes of one card before it went
+to the next card. The last cards were cut after the cards around them were
+free, and the 1.25 mm strip between two cards could bend away from the blade.
+The bottom edges of the bottom row did not cut through on most sheets. The
+blade also set down and turned at the same corner of each card in every pass.
 
 ## Driver setup
 
@@ -129,9 +146,9 @@ What the tests show:
 
 - A rippled or torn edge means too much pressure. Add passes, not pressure.
 - A slower speed made the cut worse.
-- The bottom edge failed in every test until `reverse` was on. Each card is
-  one closed path: top left to right, right side down, bottom right to left,
-  left side up. `reverse` cuts every second pass the other way.
+- The bottom edge failed in every test until `reverse` was on. These tests
+  cut all the passes of one card before the next card. `reverse` cuts every
+  second pass the other way.
 - Change one setting for each test.
 - Cut one test slot for each command. A depth change between two slots in one
   series makes the AutoBlade reset its depth.
@@ -144,7 +161,7 @@ Sheet results:
 | 2-4   | Depth 7, pressure 23, 6 passes   | Good. Sheet 4: a few bottom row cards not through        |
 | 5     | Depth 7, pressure 24, 6 passes   | Almost perfect                                           |
 | 6     | Depth 7, pressure 24, 7 passes   | A few spots still not through                            |
-| 7     | Depth 7, pressure 26, 6 passes   | Not cut yet                                              |
+| 7     | Depth 7, pressure 26, 6 passes   | Not cut yet. First sheet cut one pass at a time          |
 
 Add a row for each sheet. Step one setting for each sheet until a sheet cuts
 clean: passes first, then pressure, then depth. Keep `[cut]` and the equipment

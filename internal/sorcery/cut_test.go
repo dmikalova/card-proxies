@@ -2,7 +2,9 @@ package sorcery
 
 import (
 	"math"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -85,7 +87,7 @@ func TestLayoutSheetUnknownSize(t *testing.T) {
 }
 
 func TestCutSVG(t *testing.T) {
-	svg := string(CutSVG(testSheet(t)))
+	svg := string(CutSVG(testSheet(t), 1, false))
 	if !strings.Contains(svg, `width="279.4mm" height="431.8mm" viewBox="0 0 279.4 431.8"`) {
 		t.Errorf("CutSVG has the wrong page size:\n%s", svg)
 	}
@@ -93,8 +95,78 @@ func TestCutSVG(t *testing.T) {
 		t.Errorf("CutSVG has %d paths, want 16", n)
 	}
 	// The first card starts after its top left corner arc.
-	if !strings.Contains(svg, `d="M 14.8533 38.1 H 71.8453 A 3 3 0 0 1 74.8453 41.1 `) {
+	if !strings.Contains(svg, `d="M 14.8533 38.1 L 71.8453 38.1 A 3 3 0 0 1 74.8453 41.1 `) {
 		t.Errorf("CutSVG first card path is wrong:\n%s", svg)
+	}
+}
+
+var svgPath = regexp.MustCompile(`<path id="pass-(\d+)-card-(\d+)" d="M (\S+) (\S+) (.*) Z"/>`)
+
+type cutPath struct {
+	pass, card int
+	start      string
+	body       string
+}
+
+func cutPaths(t *testing.T, svg []byte) []cutPath {
+	t.Helper()
+	var paths []cutPath
+	for _, m := range svgPath.FindAllStringSubmatch(string(svg), -1) {
+		pass, _ := strconv.Atoi(m[1])
+		card, _ := strconv.Atoi(m[2])
+		paths = append(paths, cutPath{pass: pass, card: card, start: m[3] + " " + m[4], body: m[5]})
+	}
+	return paths
+}
+
+func TestCutSVGPasses(t *testing.T) {
+	s := testSheet(t)
+	paths := cutPaths(t, CutSVG(s, 5, true))
+	if len(paths) != 5*16 {
+		t.Fatalf("CutSVG has %d paths, want %d", len(paths), 5*16)
+	}
+	c := s.Cards[0]
+	r := s.Radius
+	right, bottom := c.X+c.Width, c.Y+c.Height
+	corners := []string{
+		num(c.X+r) + " " + num(c.Y),
+		num(right) + " " + num(c.Y+r),
+		num(right-r) + " " + num(bottom),
+		num(c.X) + " " + num(bottom-r),
+	}
+	for pass := 1; pass <= 5; pass++ {
+		first, last := paths[(pass-1)*16], paths[pass*16-1]
+		wantFirst, wantLast := 1, 16
+		if pass%2 == 0 {
+			wantFirst, wantLast = 16, 1
+		}
+		if first.pass != pass || first.card != wantFirst || last.card != wantLast {
+			t.Errorf("pass %d cuts card %d to card %d, want %d to %d",
+				pass, first.card, last.card, wantFirst, wantLast)
+		}
+		for _, p := range paths[(pass-1)*16 : pass*16] {
+			if p.card != 1 {
+				continue
+			}
+			if want := corners[(pass-1)%4]; p.start != want {
+				t.Errorf("pass %d starts card 1 at %s, want %s", pass, p.start, want)
+			}
+			if !strings.HasSuffix(p.body, p.start) {
+				t.Errorf("pass %d does not close card 1 at its start: %s", pass, p.body)
+			}
+			ccw := strings.Contains(p.body, " 0 0 0 ")
+			if want := pass%2 == 0; ccw != want {
+				t.Errorf("pass %d of card 1 counterclockwise = %v, want %v", pass, ccw, want)
+			}
+		}
+	}
+}
+
+func TestCutSVGNoReverse(t *testing.T) {
+	for _, p := range cutPaths(t, CutSVG(testSheet(t), 2, false)) {
+		if strings.Contains(p.body, " 0 0 0 ") {
+			t.Fatalf("pass %d of card %d is counterclockwise without reverse", p.pass, p.card)
+		}
 	}
 }
 
@@ -109,7 +181,7 @@ func TestCutArgs(t *testing.T) {
 	args := CutArgs(testCutConfig(), testSheet(t), "cut.svg", "cut.log", CutSheet)
 	for _, want := range []string{
 		"--media=300", "--cuttingmat=cameo_12x24", "--tool=autoblade", "--depth=7",
-		"--pressure=30", "--speed=5", "--multipass=2", "--x_off=0.5", "--y_off=0",
+		"--pressure=30", "--speed=5", "--multipass=1", "--reversetoggle=false", "--strategy=zorder", "--x_off=0.5", "--y_off=0",
 		"--regmark=true", "--regsearch=true", "--quadregmarks=true",
 		"--regoriginx=10", "--regoriginy=10", "--regwidth=259.4", "--reglength=411.8",
 		"--regmarklength=20", "--regmarkthickness=1", "--logfile=cut.log",
@@ -261,15 +333,14 @@ func TestTestCutReverse(t *testing.T) {
 	if !cuts[0].Cut.Reverse {
 		t.Errorf("cut = %+v, want reverse", cuts[0])
 	}
+	// CutSVG writes the reversed passes, so the driver must not reverse them again.
 	args := CutArgs(&cuts[0].Cut, testSheet(t), "cut.svg", "cut.log", CutTest)
-	if !slices.Contains(args, "--reversetoggle=true") {
-		t.Errorf("CutArgs = %v, want --reversetoggle=true", args)
+	if !slices.Contains(args, "--reversetoggle=false") {
+		t.Errorf("CutArgs = %v, want --reversetoggle=false", args)
 	}
-	if slices.Contains(
-		CutArgs(testCutConfig(), testSheet(t), "c.svg", "c.log", CutTest),
-		"--reversetoggle=true",
-	) {
-		t.Error("CutArgs reverses without cut.reverse")
+	svg := string(CutSVG(testSheet(t), cuts[0].Cut.Passes, cuts[0].Cut.Reverse))
+	if !strings.Contains(svg, " 0 0 0 ") {
+		t.Error("CutSVG does not reverse the second pass with reverse=1")
 	}
 }
 

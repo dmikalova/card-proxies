@@ -66,8 +66,9 @@ depth = 7
 pressure = 26
 speed = 5
 passes = 6
-# Cut every second pass in the other direction, so that each edge is cut
-# both ways.
+# Cut every second pass around each card in the other direction, so that
+# each edge is cut both ways. Each pass cuts all the cards before the next
+# pass, and starts each card at its next corner.
 reverse = true
 # Start the mark search this far left of (x) and above (y) the first mark, in
 # mm. A negative value starts it right of or below the mark, further on the
