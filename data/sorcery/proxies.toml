@@ -57,13 +57,14 @@ tool = "autoblade"
 # of blade, mat or card stock.
 # Sheet 1 (5 passes): the bottom edges of the bottom left cards did not cut
 # through. The laminate did not curl. Sheets 2 to 4 (6 passes, pressure 23):
-# good, a few bottom row cards not through on sheet 4. Sheet 5: pressure 24.
+# good, a few bottom row cards not through on sheet 4. Sheet 5 (pressure 24):
+# almost perfect. Sheet 6: 7 passes.
 # Step one setting for each sheet until a sheet cuts clean.
 # AutoBlade depth 0 to 10, pressure 1 to 40, speed 1 to 30, passes 1 to 8.
 depth = 7
 pressure = 24
 speed = 5
-passes = 6
+passes = 7
 # Cut every second pass in the other direction, so that each edge is cut
 # both ways.
 reverse = true
