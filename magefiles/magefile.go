@@ -457,7 +457,7 @@ const printerEnv = "PTOUCH_PRINTER"
 // runs/labels/: a preview of each label, labels.png with all of them, and the
 // print job labels.bin. It prints nothing.
 func (Sorcery) Labels() error {
-	job, err := labelJob("all")
+	job, err := labelJob(func(tags []labels.Tag) ([]labels.Tag, error) { return tags, nil })
 	if err != nil {
 		return err
 	}
@@ -489,7 +489,22 @@ func (Sorcery) Labels() error {
 // "Sites - A-D", or every label for "all", on the P-touch CUBE Plus. It finds
 // the Bluetooth port of a paired printer, or set PTOUCH_PRINTER.
 func (Sorcery) PrintLabels(filter string) error {
-	job, err := labelJob(filter)
+	return printLabels(func(tags []labels.Tag) ([]labels.Tag, error) {
+		return labels.Select(tags, filter)
+	})
+}
+
+// TestLabels prints 3 labels in one chain: the first label of the first,
+// a middle and the last [[label]] in labels.toml. Use it to check the
+// connection, the tape, the print direction and the cuts between labels.
+func (Sorcery) TestLabels() error {
+	return printLabels(func(tags []labels.Tag) ([]labels.Tag, error) {
+		return labels.Sample(tags, 3), nil
+	})
+}
+
+func printLabels(pick func([]labels.Tag) ([]labels.Tag, error)) error {
+	job, err := labelJob(pick)
 	if err != nil {
 		return err
 	}
@@ -510,7 +525,7 @@ func (Sorcery) PrintLabels(filter string) error {
 	return ptouch.Send(printer, data)
 }
 
-func labelJob(filter string) (*labels.Job, error) {
+func labelJob(pick func([]labels.Tag) ([]labels.Tag, error)) (*labels.Job, error) {
 	p, err := projectPaths()
 	if err != nil {
 		return nil, err
@@ -519,7 +534,7 @@ func labelJob(filter string) (*labels.Job, error) {
 	if err != nil {
 		return nil, err
 	}
-	tags, err := labels.Select(cfg.Tags(), filter)
+	tags, err := pick(cfg.Tags())
 	if err != nil {
 		return nil, err
 	}

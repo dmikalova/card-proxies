@@ -70,7 +70,9 @@ Brother P-touch CUBE Plus (PT-P710BT).
 
 1. Run `mage sorcery:labels`. It writes a preview of each label, and
    `labels.png` with all of them, to `runs/labels/`. It prints nothing.
-2. Run `mage sorcery:printLabels all`, or give a part of the label text, such
+2. Run `mage sorcery:testLabels` to print 3 labels in one chain, and check
+   the print direction and the cuts.
+3. Run `mage sorcery:printLabels all`, or give a part of the label text, such
    as `mage sorcery:printLabels Minions` or
    `mage sorcery:printLabels "Sites - A-D"`.
 

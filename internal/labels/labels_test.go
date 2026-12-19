@@ -36,6 +36,28 @@ func TestTags(t *testing.T) {
 	}
 }
 
+func TestSample(t *testing.T) {
+	cfg := &Config{Labels: []Label{
+		{Name: "Avatars"},
+		{Name: "Minions", Ranges: []string{"0-1", "2"}},
+		{Name: "Magics", Ranges: []string{"X/0", "1"}},
+		{Name: "Auras", Ranges: []string{"1-2"}},
+		{Name: "Artifacts", Ranges: []string{"0-1"}},
+		{Name: "Sites", Ranges: []string{"A-D", "E-L"}},
+	}}
+	var got []string
+	for _, tag := range Sample(cfg.Tags(), 3) {
+		got = append(got, tag.String())
+	}
+	want := []string{"Avatars", "Magics - X/0", "Sites - A-D"}
+	if !slices.Equal(got, want) {
+		t.Errorf("Sample = %q, want %q", got, want)
+	}
+	if got := Sample(testConfig().Tags(), 5); len(got) != 3 {
+		t.Errorf("Sample of 3 names gives %d tags, want 3", len(got))
+	}
+}
+
 func TestSelect(t *testing.T) {
 	tags := testConfig().Tags()
 	if got, _ := Select(tags, "all"); len(got) != 4 {

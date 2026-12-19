@@ -98,6 +98,25 @@ func (c *Config) Tags() []Tag {
 	return tags
 }
 
+// Sample gives the first tag of n names, spread from the first name to the
+// last, or of every name if there are fewer.
+func Sample(tags []Tag, n int) []Tag {
+	var firsts []Tag
+	for i, t := range tags {
+		if i == 0 || t.Name != tags[i-1].Name {
+			firsts = append(firsts, t)
+		}
+	}
+	if n <= 1 || len(firsts) <= n {
+		return firsts[:min(max(n, 1), len(firsts))]
+	}
+	picked := make([]Tag, n)
+	for i := range n {
+		picked[i] = firsts[i*(len(firsts)-1)/(n-1)]
+	}
+	return picked
+}
+
 // Select gives the tags whose text has filter, case ignored. "all" selects
 // every tag.
 func Select(tags []Tag, filter string) ([]Tag, error) {

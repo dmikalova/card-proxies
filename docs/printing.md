@@ -307,7 +307,12 @@ License.
 4. Pair the printer with the Mac in System Settings > Bluetooth. The printer
    name starts with `PT-P710BT`. The pair makes the serial port
    `/dev/cu.PT-P710BT<number>`.
-5. Run `mage sorcery:printLabels all`, or give a part of the label text, such
+5. Run `mage sorcery:testLabels`. It prints 3 labels in one chain, for
+   example Avatars, Magics - X/0 and Sites - A-D. Make sure that:
+   - the text reads left to right and is not upside down or mirrored,
+   - the print is in the middle of the tape,
+   - the printer cuts between the labels and after the last label.
+6. Run `mage sorcery:printLabels all`, or give a part of the label text, such
    as `Minions` or `"Sites - A-D"`. The printer cuts after each label.
 
 If the Mac makes no `/dev/cu.PT-P710BT*` port, or the port has a different
