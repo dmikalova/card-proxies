@@ -31,8 +31,9 @@ const (
 	nameHeight  = 0.68
 	badgeHeight = 0.76
 	badgeText   = 0.58
+	lead        = 0.30
 	padding     = 0.22
-	gap         = 0.16
+	gap         = 0.22
 )
 
 // measureSize is the font size that the text is measured at, before the
@@ -142,7 +143,7 @@ func (r *renderer) badgeWidth(s string) int {
 
 // naturalWidth is the shortest label that holds the tag.
 func (r *renderer) naturalWidth(t Tag) int {
-	return 2*r.px(padding) + r.textWidth(r.name, t.Name) + 2*r.px(gap) + r.badgeW
+	return r.px(lead) + r.textWidth(r.name, t.Name) + r.px(gap) + r.badgeW + r.px(padding)
 }
 
 // render draws the tag on a label of length dots: a frame, the name and, on
@@ -159,7 +160,7 @@ func (r *renderer) render(t Tag, length int) *image.Gray {
 
 	pad := float64(r.px(padding))
 	baseline := mid - (r.nameTop+r.nameBottom)/2
-	text(img, r.name, t.Name, pad, baseline, color.Gray{})
+	text(img, r.name, t.Name, float64(r.px(lead)), baseline, color.Gray{})
 
 	bw := float64(r.badgeW)
 	bh := float64(r.px(badgeHeight))
