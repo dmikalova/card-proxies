@@ -23,6 +23,8 @@ me the instructions for running the silhouette cutter" reads this file.
 | Cards per sheet      | 16 (4 x 4)                                               |
 | Cut settings         | Depth 7, pressure 24, speed 5, 7 passes, reverse on      |
 | Mark search          | Start x = -5, y = -10, mark thickness 0.5, in `[cut]`    |
+| Label printer        | Brother P-touch CUBE Plus (PT-P710BT), Bluetooth         |
+| Label tape           | 12 mm TZe, `tape` in `data/sorcery/labels.toml`          |
 
 The back offset is correct only for this printer, paper, feed and flip. If one
 of them changes, calibrate again (see [Calibrate](#calibrate)).
@@ -290,3 +292,27 @@ cd ~/Code/github.com/dmikalova/card-proxies && mage sorcery:record && git add da
 ```
 
 The next run skips the recorded cards.
+
+## Print the box labels
+
+The labels use Grenze Gotisch Bold for the card type and Cinzel Bold for the
+range. Both fonts are in `internal/labels/fonts/`, under the SIL Open Font
+License.
+
+1. Edit `data/sorcery/labels.toml`. Each `[[label]]` prints one label for
+   each of its `ranges`, or one label with the name only.
+2. Run `mage sorcery:labels`, and look at `runs/labels/labels.png`. Each
+   square of 4 x 4 pixels is one printer dot.
+3. Load the TZe tape of `tape` in the printer, and turn on the printer.
+4. Pair the printer with the Mac in System Settings > Bluetooth. The printer
+   name starts with `PT-P710BT`. The pair makes the serial port
+   `/dev/cu.PT-P710BT<number>`.
+5. Run `mage sorcery:printLabels all`, or give a part of the label text, such
+   as `Minions` or `"Sites - A-D"`. The printer cuts after each label.
+
+If the Mac makes no `/dev/cu.PT-P710BT*` port, or the port has a different
+name, set `PTOUCH_PRINTER` to the port. To print over USB, add the printer as
+a CUPS queue, and set `PTOUCH_PRINTER` to the queue name. The target sends the
+job raw.
+
+`mage sorcery:labels` also writes the print job to `runs/labels/labels.bin`.

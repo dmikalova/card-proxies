@@ -1,0 +1,114 @@
+package labels
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+
+	"github.com/dmikalova/card-proxies/internal/ptouch"
+)
+
+func testConfig() *Config {
+	return &Config{
+		Tape: 12,
+		Labels: []Label{
+			{Name: "Avatars"},
+			{Name: "Magics", Ranges: []string{"X/0", "7+"}},
+			{Name: "Sites", Ranges: []string{"A-D"}},
+		},
+	}
+}
+
+func TestTags(t *testing.T) {
+	var got []string
+	for _, tag := range testConfig().Tags() {
+		got = append(got, tag.String()+" "+tag.File())
+	}
+	want := []string{
+		"Avatars avatars.png",
+		"Magics - X/0 magics-x-0.png",
+		"Magics - 7+ magics-7-plus.png",
+		"Sites - A-D sites-a-d.png",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("tags = %q, want %q", got, want)
+	}
+}
+
+func TestSelect(t *testing.T) {
+	tags := testConfig().Tags()
+	if got, _ := Select(tags, "all"); len(got) != 4 {
+		t.Errorf("all selects %d tags, want 4", len(got))
+	}
+	if got, _ := Select(tags, "magics"); len(got) != 2 {
+		t.Errorf("magics selects %d tags, want 2", len(got))
+	}
+	if _, err := Select(tags, "Auras"); err == nil {
+		t.Error("Auras: no error")
+	}
+}
+
+func TestNewJob(t *testing.T) {
+	cfg := testConfig()
+	sites, err := Select(cfg.Tags(), "Sites")
+	if err != nil {
+		t.Fatal(err)
+	}
+	all, err := NewJob(cfg, cfg.Tags())
+	if err != nil {
+		t.Fatal(err)
+	}
+	one, err := NewJob(cfg, sites)
+	if err != nil {
+		t.Fatal(err)
+	}
+	length := all.Images[0].Bounds().Dx()
+	for _, img := range append(all.Images, one.Images...) {
+		if img.Bounds().Dx() != length || img.Bounds().Dy() != all.Tape.Dots {
+			t.Errorf("label is %v, want %d x %d", img.Bounds().Size(), length, all.Tape.Dots)
+		}
+	}
+	dark := 0
+	for _, v := range one.Images[0].Pix {
+		if v < 128 {
+			dark++
+		}
+	}
+	if dark == 0 {
+		t.Error("the Sites label prints nothing")
+	}
+}
+
+func TestNewJobLength(t *testing.T) {
+	cfg := testConfig()
+	cfg.Length = 5
+	if _, err := NewJob(cfg, cfg.Tags()); err == nil {
+		t.Error("a 5 mm label: no error")
+	}
+	cfg.Length = 80
+	job, err := NewJob(cfg, cfg.Tags())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := job.Images[0].Bounds().Dx(), int(cfg.Length*ptouch.DPI/25.4); got != want {
+		t.Errorf("an 80 mm label is %d dots, want %d", got, want)
+	}
+}
+
+func TestWritePreviews(t *testing.T) {
+	cfg := testConfig()
+	job, err := NewJob(cfg, cfg.Tags())
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	if err := job.WritePreviews(dir); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"labels.png", "avatars.png", "sites-a-d.png"} {
+		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
+			t.Error(err)
+		}
+	}
+}

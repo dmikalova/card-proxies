@@ -1,0 +1,32 @@
+# The storage box labels. Run mage sorcery:labels to preview them, and
+# mage sorcery:printLabels to print them on the P-touch CUBE Plus.
+
+# tape is the TZe tape width in mm: 4 (for 3.5 mm), 6, 9, 12, 18 or 24.
+tape = 12
+
+# length is the length of each label in mm, without the feed margins. 0 makes
+# each label as long as the longest one.
+length = 0
+
+[[label]]
+name = "Avatars"
+
+[[label]]
+name = "Minions"
+ranges = ["0-1", "2", "3", "4", "5", "6", "7+"]
+
+[[label]]
+name = "Magics"
+ranges = ["X/0", "1", "2", "3", "4", "5", "6", "7+"]
+
+[[label]]
+name = "Auras"
+ranges = ["1-2", "3", "4", "5+"]
+
+[[label]]
+name = "Artifacts"
+ranges = ["0-1", "2", "3", "4", "5+"]
+
+[[label]]
+name = "Sites"
+ranges = ["A-D", "E-L", "M-R", "S-Z"]

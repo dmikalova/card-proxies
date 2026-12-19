@@ -21,6 +21,8 @@ import (
 	_ "github.com/dmikalova/project-standards/ci"
 	"github.com/magefile/mage/mg"
 
+	"github.com/dmikalova/card-proxies/internal/labels"
+	"github.com/dmikalova/card-proxies/internal/ptouch"
 	"github.com/dmikalova/card-proxies/internal/sorcery"
 )
 
@@ -441,6 +443,87 @@ func (Sorcery) RecordFirst(copies int) error {
 		p.Ledger(),
 	)
 	return nil
+}
+
+// labelsDir holds the label previews and print job. It is not in the runs of
+// the game, so that it never is the newest run.
+const labelsDir = "runs/labels"
+
+// printerEnv is the P-touch CUBE Plus: its Bluetooth serial port, such as
+// /dev/cu.PT-P710BT1234, or the name of a CUPS queue.
+const printerEnv = "PTOUCH_PRINTER"
+
+// Labels renders the storage box labels of data/sorcery/labels.toml to
+// runs/labels/: a preview of each label, labels.png with all of them, and the
+// print job labels.bin. It prints nothing.
+func (Sorcery) Labels() error {
+	job, err := labelJob("all")
+	if err != nil {
+		return err
+	}
+	if err := job.WritePreviews(labelsDir); err != nil {
+		return err
+	}
+	data, err := job.Raster()
+	if err != nil {
+		return err
+	}
+	bin := filepath.Join(labelsDir, "labels.bin")
+	if err := os.WriteFile(bin, data, 0o644); err != nil {
+		return fmt.Errorf("write %s: %w", bin, err)
+	}
+	fmt.Printf(
+		"Wrote %d labels of %d mm tape, %.0f mm long, to %s. See %s.\n",
+		len(
+			job.Images,
+		),
+		job.Tape.MM,
+		job.LengthMM(),
+		labelsDir,
+		filepath.Join(labelsDir, "labels.png"),
+	)
+	return nil
+}
+
+// PrintLabels prints the labels whose text has filter, such as "Minions" or
+// "Sites - A-D", or every label for "all", on the P-touch CUBE Plus. It finds
+// the Bluetooth port of a paired printer, or set PTOUCH_PRINTER.
+func (Sorcery) PrintLabels(filter string) error {
+	job, err := labelJob(filter)
+	if err != nil {
+		return err
+	}
+	data, err := job.Raster()
+	if err != nil {
+		return err
+	}
+	printer := os.Getenv(printerEnv)
+	if printer == "" {
+		if printer, err = ptouch.FindPort(); err != nil {
+			return err
+		}
+	}
+	for _, t := range job.Tags {
+		fmt.Println(t)
+	}
+	fmt.Printf("Sending %d labels to %s. Load %d mm tape.\n", len(job.Tags), printer, job.Tape.MM)
+	return ptouch.Send(printer, data)
+}
+
+func labelJob(filter string) (*labels.Job, error) {
+	p, err := projectPaths()
+	if err != nil {
+		return nil, err
+	}
+	cfg, err := labels.Load(p.Labels())
+	if err != nil {
+		return nil, err
+	}
+	tags, err := labels.Select(cfg.Tags(), filter)
+	if err != nil {
+		return nil, err
+	}
+	return labels.NewJob(cfg, tags)
 }
 
 func projectPaths() (sorcery.Paths, error) {

@@ -63,6 +63,20 @@ Commit `data/sorcery/cards.json`. A diff shows the new cards and printings.
 
 `mage sorcery:run` does steps 2 and 3.
 
+## Print the box labels
+
+The storage box labels are in `data/sorcery/labels.toml`. They print on a
+Brother P-touch CUBE Plus (PT-P710BT).
+
+1. Run `mage sorcery:labels`. It writes a preview of each label, and
+   `labels.png` with all of them, to `runs/labels/`. It prints nothing.
+2. Run `mage sorcery:printLabels all`, or give a part of the label text, such
+   as `mage sorcery:printLabels Minions` or
+   `mage sorcery:printLabels "Sites - A-D"`.
+
+See [`docs/printing.md`](docs/printing.md#print-the-box-labels) for the printer
+setup.
+
 ## Known limits
 
 - The official Alpha, Beta and Dragonlord card images are 380 pixels wide,

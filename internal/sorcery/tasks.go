@@ -51,6 +51,9 @@ func (p Paths) TCGplayer() string { return filepath.Join(p.Data, "tcgplayer.json
 // Ledger is the record of printed runs.
 func (p Paths) Ledger() string { return filepath.Join(p.Data, "printed.json") }
 
+// Labels is the hand-edited storage box labels.
+func (p Paths) Labels() string { return filepath.Join(p.Data, "labels.toml") }
+
 // Run is the directory of one staged run.
 func (p Paths) Run(id string) string { return filepath.Join(p.Runs, id) }
 

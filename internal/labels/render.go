@@ -1,0 +1,225 @@
+package labels
+
+import (
+	"embed"
+	"fmt"
+	"image"
+	"image/color"
+	"image/draw"
+	"math"
+	"strings"
+
+	"golang.org/x/image/font"
+	"golang.org/x/image/font/opentype"
+	"golang.org/x/image/font/sfnt"
+	"golang.org/x/image/math/fixed"
+)
+
+// The fonts are static Bold instances of the variable Google Fonts, under
+// the SIL Open Font License in the same directory. Grenze Gotisch is close
+// to the card titles of Sorcery. Cinzel keeps X and the digits legible.
+//
+//go:embed fonts/GrenzeGotisch-Bold.ttf fonts/Cinzel-Bold.ttf
+var fonts embed.FS
+
+// Proportions of the label height.
+const (
+	frameStroke = 0.035
+	frameRadius = 0.22
+	nameHeight  = 0.56
+	badgeHeight = 0.64
+	badgeText   = 0.40
+	padding     = 0.20
+	gap         = 0.16
+	ornament    = 0.16
+)
+
+// measureSize is the font size that the text is measured at, before the
+// renderer scales it to the label height.
+const measureSize = 100
+
+type renderer struct {
+	height int
+	name   font.Face
+	badge  font.Face
+	// nameTop and nameBottom are the ink extents of every name, from the
+	// baseline. One baseline for all names lines up a row of labels.
+	nameTop, nameBottom float64
+	badgeCap            float64
+}
+
+func newRenderer(height int, tags []Tag) (*renderer, error) {
+	nameFont, err := loadFont("fonts/GrenzeGotisch-Bold.ttf")
+	if err != nil {
+		return nil, err
+	}
+	badgeFont, err := loadFont("fonts/Cinzel-Bold.ttf")
+	if err != nil {
+		return nil, err
+	}
+	h := float64(height)
+
+	probe, err := newFace(nameFont, measureSize)
+	if err != nil {
+		return nil, err
+	}
+	top, bottom := 0.0, 0.0
+	for _, t := range tags {
+		b, _ := font.BoundString(probe, t.Name)
+		top = math.Min(top, fixedFloat(b.Min.Y))
+		bottom = math.Max(bottom, fixedFloat(b.Max.Y))
+	}
+	nameSize := measureSize * nameHeight * h / (bottom - top)
+	r := &renderer{
+		height:     height,
+		nameTop:    top * nameSize / measureSize,
+		nameBottom: bottom * nameSize / measureSize,
+	}
+	if r.name, err = newFace(nameFont, nameSize); err != nil {
+		return nil, err
+	}
+
+	probe, err = newFace(badgeFont, measureSize)
+	if err != nil {
+		return nil, err
+	}
+	b, _ := font.BoundString(probe, "0")
+	capHeight := -fixedFloat(b.Min.Y)
+	badgeSize := measureSize * badgeText * badgeHeight * h / capHeight
+	r.badgeCap = capHeight * badgeSize / measureSize
+	if r.badge, err = newFace(badgeFont, badgeSize); err != nil {
+		return nil, err
+	}
+	return r, nil
+}
+
+func loadFont(name string) (*sfnt.Font, error) {
+	data, err := fonts.ReadFile(name)
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", name, err)
+	}
+	f, err := opentype.Parse(data)
+	if err != nil {
+		return nil, fmt.Errorf("parse %s: %w", name, err)
+	}
+	return f, nil
+}
+
+func newFace(f *sfnt.Font, size float64) (font.Face, error) {
+	face, err := opentype.NewFace(
+		f,
+		&opentype.FaceOptions{Size: size, DPI: 72, Hinting: font.HintingNone},
+	)
+	if err != nil {
+		return nil, fmt.Errorf("make a font face: %w", err)
+	}
+	return face, nil
+}
+
+func fixedFloat(v fixed.Int26_6) float64 { return float64(v) / 64 }
+
+// badgeLabel is the range as the badge prints it, with an en dash.
+func badgeLabel(s string) string { return strings.ReplaceAll(s, "-", "–") }
+
+func (r *renderer) px(f float64) int { return int(math.Round(f * float64(r.height))) }
+
+func (r *renderer) textWidth(face font.Face, s string) int {
+	return font.MeasureString(face, s).Round()
+}
+
+func (r *renderer) badgeWidth(s string) int {
+	h := r.px(badgeHeight)
+	return max(h, r.textWidth(r.badge, badgeLabel(s))+h*3/4)
+}
+
+// naturalWidth is the shortest label that holds the tag.
+func (r *renderer) naturalWidth(t Tag) int {
+	w := 2*r.px(padding) + r.px(ornament) + r.px(gap) + r.textWidth(r.name, t.Name)
+	if t.Range == "" {
+		return w + r.px(gap) + r.px(ornament)
+	}
+	return w + 2*r.px(gap) + r.badgeWidth(t.Range)
+}
+
+// render draws the tag on a label of length dots: a frame, a diamond, the
+// name and, on the right, the range in a pill like a mana cost. A tag with
+// no range centers the name between two diamonds.
+func (r *renderer) render(t Tag, length int) *image.Gray {
+	img := image.NewGray(image.Rect(0, 0, length, r.height))
+	draw.Draw(img, img.Bounds(), image.White, image.Point{}, draw.Src)
+	h := float64(r.height)
+	l := float64(length)
+	mid := h / 2
+
+	stroke := math.Max(1, math.Round(frameStroke*h))
+	radius := frameRadius * h
+	fill(img, func(x, y float64) bool {
+		return inRoundRect(x, y, 0, 0, l, h, radius) &&
+			!inRoundRect(x, y, stroke, stroke, l-stroke, h-stroke, radius-stroke)
+	}, color.Gray{})
+
+	pad := float64(r.px(padding))
+	orn := float64(r.px(ornament))
+	g := float64(r.px(gap))
+	nameW := float64(r.textWidth(r.name, t.Name))
+	baseline := mid - (r.nameTop+r.nameBottom)/2
+
+	if t.Range == "" {
+		x := (l - nameW) / 2
+		diamond(img, x-g-orn/2, mid, orn/2)
+		diamond(img, x+nameW+g+orn/2, mid, orn/2)
+		text(img, r.name, t.Name, x, baseline, color.Gray{})
+		return img
+	}
+
+	diamond(img, pad+orn/2, mid, orn/2)
+	text(img, r.name, t.Name, pad+orn+g, baseline, color.Gray{})
+
+	bw := float64(r.badgeWidth(t.Range))
+	bh := float64(r.px(badgeHeight))
+	bx := l - pad - bw
+	fill(img, func(x, y float64) bool {
+		return inRoundRect(x, y, bx, mid-bh/2, bx+bw, mid+bh/2, bh/2)
+	}, color.Gray{})
+	label := badgeLabel(t.Range)
+	tw := float64(r.textWidth(r.badge, label))
+	text(img, r.badge, label, bx+(bw-tw)/2, mid+r.badgeCap/2, color.Gray{Y: 0xff})
+	return img
+}
+
+func text(img *image.Gray, face font.Face, s string, x, baseline float64, c color.Gray) {
+	d := font.Drawer{
+		Dst:  img,
+		Src:  image.NewUniform(c),
+		Face: face,
+		Dot:  fixed.Point26_6{X: fixed.Int26_6(x * 64), Y: fixed.Int26_6(baseline * 64)},
+	}
+	d.DrawString(s)
+}
+
+func diamond(img *image.Gray, cx, cy, r float64) {
+	fill(img, func(x, y float64) bool {
+		return math.Abs(x-cx)+math.Abs(y-cy) <= r
+	}, color.Gray{})
+}
+
+// fill paints each pixel whose center is inside the shape.
+func fill(img *image.Gray, inside func(x, y float64) bool, c color.Gray) {
+	b := img.Bounds()
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		for x := b.Min.X; x < b.Max.X; x++ {
+			if inside(float64(x)+0.5, float64(y)+0.5) {
+				img.SetGray(x, y, c)
+			}
+		}
+	}
+}
+
+func inRoundRect(x, y, x0, y0, x1, y1, radius float64) bool {
+	if x < x0 || x > x1 || y < y0 || y > y1 {
+		return false
+	}
+	dx := math.Max(0, math.Max(x0+radius-x, x-(x1-radius)))
+	dy := math.Max(0, math.Max(y0+radius-y, y-(y1-radius)))
+	return dx*dx+dy*dy <= radius*radius
+}
