@@ -8,6 +8,11 @@ tape = 12
 # each label as long as the longest one.
 length = 0
 
+# max_length is the longest label that fits the boxes, in whole mm with the
+# feed margins, as mage sorcery:labels gives it. The labels refuse to render
+# if they are longer. 56 mm is the length of the first full print.
+max_length = 56
+
 # Each [[label]] prints on the TZe tape of its color: white, black, orange,
 # purple, pink, yellow, green, blue, red or silver. ink is the print color of
 # that tape: black (the default), white, gold, red or blue. The print targets

@@ -10,6 +10,7 @@ import (
 	"image/color"
 	"image/draw"
 	"image/png"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -26,7 +27,10 @@ type Config struct {
 	// Length is the length of each label in mm, without the feed margins.
 	// 0 makes each label as long as the longest one.
 	Length float64 `toml:"length"`
-	Labels []Label `toml:"label"`
+	// MaxLength is the longest label that fits, in whole mm, with the feed
+	// margins, as mage sorcery:labels gives it. 0 sets no maximum.
+	MaxLength float64 `toml:"max_length"`
+	Labels    []Label `toml:"label"`
 }
 
 // Label is a card type with its ranges. A label with no ranges prints once,
@@ -217,6 +221,13 @@ func NewJob(cfg *Config, tags []Tag) (*Job, error) {
 		}
 		length = want
 	}
+	if total := lengthMM(length); cfg.MaxLength > 0 && math.Round(total) > cfg.MaxLength {
+		return nil, fmt.Errorf(
+			"the labels are %.0f mm, longer than max_length %.0f mm: shorten the longest name or range",
+			total,
+			cfg.MaxLength,
+		)
+	}
 	job := &Job{Tape: tape, Tags: tags}
 	for _, t := range tags {
 		job.Images = append(job.Images, r.render(t, length))
@@ -249,7 +260,12 @@ func (j *Job) Raster() ([]byte, error) {
 
 // LengthMM is the length of one label, with the feed margins.
 func (j *Job) LengthMM() float64 {
-	return float64(j.Images[0].Bounds().Dx()+2*feedDots) * 25.4 / ptouch.DPI
+	return lengthMM(j.Images[0].Bounds().Dx())
+}
+
+// lengthMM is the length of a label of dots, with the feed margins.
+func lengthMM(dots int) float64 {
+	return float64(dots+2*feedDots) * 25.4 / ptouch.DPI
 }
 
 // Colors of the preview.

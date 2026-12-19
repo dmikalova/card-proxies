@@ -25,6 +25,7 @@ me the instructions for running the silhouette cutter" reads this file.
 | Mark search          | Start x = -5, y = -10, mark thickness 0.5, in `[cut]`    |
 | Label printer        | Brother P-touch CUBE Plus (PT-P710BT), USB, `PT_P710BT`  |
 | Label tape           | 12 mm TZe, 6 colors, in `data/sorcery/labels.toml`       |
+| Label length         | 56 mm at most, `max_length` in `labels.toml`             |
 
 The back offset is correct only for this printer, paper, feed and flip. If one
 of them changes, calibrate again (see [Calibrate](#calibrate)).

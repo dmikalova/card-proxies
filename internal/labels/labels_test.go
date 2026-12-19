@@ -1,6 +1,7 @@
 package labels
 
 import (
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -157,6 +158,22 @@ func TestNewJobLength(t *testing.T) {
 	}
 	if got, want := job.Images[0].Bounds().Dx(), int(cfg.Length*ptouch.DPI/25.4); got != want {
 		t.Errorf("an 80 mm label is %d dots, want %d", got, want)
+	}
+}
+
+func TestNewJobMaxLength(t *testing.T) {
+	cfg := testConfig()
+	job, err := NewJob(cfg, cfg.Tags())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.MaxLength = math.Round(job.LengthMM())
+	if _, err := NewJob(cfg, cfg.Tags()); err != nil {
+		t.Errorf("labels of max_length: %v", err)
+	}
+	cfg.MaxLength--
+	if _, err := NewJob(cfg, cfg.Tags()); err == nil {
+		t.Error("labels 1 mm over max_length: no error")
 	}
 }
 
