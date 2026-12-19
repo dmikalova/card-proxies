@@ -141,7 +141,8 @@ Sheet results:
 | Sheet | Settings                         | Result                                                   |
 | ----- | -------------------------------- | -------------------------------------------------------- |
 | 1     | Depth 7, pressure 22, 5 passes   | Good. Bottom edges of bottom left cards not through      |
-| 2     | Depth 7, pressure 23, 6 passes   | Not cut yet                                              |
+| 2-4   | Depth 7, pressure 23, 6 passes   | Good. Sheet 4: a few bottom row cards not through        |
+| 5     | Depth 7, pressure 24, 6 passes   | Not cut yet                                              |
 
 Add a row for each sheet. Step one setting for each sheet until a sheet cuts
 clean: passes first, then pressure, then depth. Keep `[cut]` and the equipment
