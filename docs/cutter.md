@@ -54,15 +54,24 @@ outline, about 6 mm across.
 
 The cutter finds the marks with these `[cut]` values:
 
-| Setting           | Value | Note                                                   |
-| ----------------- | ----- | ------------------------------------------------------ |
-| `search_margin_x` | -5    | Start of the search, across, from the first mark       |
-| `search_margin_y` | -10   | Start of the search, down, from the first mark         |
-| `mark_thickness`  | 0.5   | Tell the cutter 0.5 mm, not the printed 1 mm           |
+| Setting           | 4 marks | 3 marks | Note                                             |
+| ----------------- | ------- | ------- | ------------------------------------------------ |
+| `search_margin_x` | -8      | -5      | Start of the search, across, from the first mark |
+| `search_margin_y` | 0       | -10     | Start of the search, down, from the first mark   |
+| `mark_thickness`  | 0.5     | 0.5     | Tell the cutter 0.5 mm, not the printed 1 mm     |
 
-These values were found with the 3 mark pattern. They are not tested with the
-4 mark pattern yet. Run `mage sorcery:findMarks` on the first sheet of a run
-with 4 marks.
+`[cut]` holds the 4 mark values. To cut a sheet with 3 marks, set the 3 mark
+values in `[cut]` and put `SORCERY_REGISTRATION=3` before each `mage` command.
+
+Search start tests on the Alpha, 4 marks:
+
+| x, y    | Where the sensor started            | Result    |
+| ------- | ----------------------------------- | --------- |
+| -5, -10 | Too far down, a little too far left | Not found |
+| -8, 0   | On the top left mark                | Found     |
+
+The cutter finds the bottom marks from the start point and the mark distance.
+A start that is too far down also makes it search below the bottom marks.
 
 Search start tests on the Alpha, 3 marks, with x and y the same:
 

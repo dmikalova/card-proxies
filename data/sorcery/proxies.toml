@@ -70,9 +70,10 @@ reverse = true
 # mm. A negative value starts it right of or below the mark, further on the
 # paper. On the Cameo 5 Alpha, with x and y the same: 10 and 0 started on the
 # mat, -15 on the square and -20 on the card art. -10 did not find the square.
-# x = -5, y = -10 found the 3 marks. Not tested yet with 4 marks.
-search_margin_x = -5.0
-search_margin_y = -10.0
+# x = -5, y = -10 found the 3 marks. x = -8, y = 0 found the 4 marks: -10
+# started the 4 mark search too far down.
+search_margin_x = -8.0
+search_margin_y = 0.0
 # Tell the cutter this mark size, in mm, instead of the printed 20 mm x 1 mm.
 # 0.5 is the inkscape-silhouette and Silhouette Studio default thickness. The
 # 3 marks were found with 0.5.
