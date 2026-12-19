@@ -144,9 +144,6 @@ func (r *renderer) badgeWidth(s string) int {
 // naturalWidth is the shortest label that holds the tag.
 func (r *renderer) naturalWidth(t Tag) int {
 	w := 2*r.px(padding) + 2*r.px(ornament) + 2*r.px(gap) + r.textWidth(r.name, t.Name)
-	if t.Range == "" {
-		return w
-	}
 	return w + r.px(gap) + r.badgeW
 }
 
@@ -171,16 +168,22 @@ func (r *renderer) render(t Tag, length int) *image.Gray {
 	diamond(img, pad+orn/2, mid, orn/2)
 	text(img, r.name, t.Name, pad+orn+g, baseline, color.Gray{})
 	diamond(img, pad+orn+g+nameW+g+orn/2, mid, orn/2)
-	if t.Range == "" {
-		return img
-	}
 
 	bw := float64(r.badgeW)
 	bh := float64(r.px(badgeHeight))
 	bx := l - pad - bw
+	// A tag with no range gets an empty pill: only its outline.
+	hole := 0.0
+	if t.Range == "" {
+		hole = math.Max(1, math.Round(frameOuter*h))
+	}
 	fill(img, func(x, y float64) bool {
-		return inRoundRect(x, y, bx, mid-bh/2, bx+bw, mid+bh/2, bh/2)
+		return inRoundRect(x, y, bx, mid-bh/2, bx+bw, mid+bh/2, bh/2) &&
+			(hole == 0 || !inRoundRect(x, y, bx+hole, mid-bh/2+hole, bx+bw-hole, mid+bh/2-hole, bh/2-hole))
 	}, color.Gray{})
+	if t.Range == "" {
+		return img
+	}
 	label := badgeLabel(t.Range)
 	tw := float64(r.textWidth(r.badge, label))
 	text(img, r.badge, label, bx+(bw-tw)/2, mid+r.badgeCap/2, color.Gray{Y: 0xff})
