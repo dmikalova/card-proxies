@@ -53,8 +53,14 @@ type renderer struct {
 	badgeW int
 	// badges holds the smaller faces of the ranges that do not fit the pill,
 	// and names the smaller faces of the names that do not fit the label.
-	badges map[string]font.Face
+	badges map[string]restFit
 	names  map[string]font.Face
+}
+
+// restFit is the smaller face of the letters of a range, with its cap height.
+type restFit struct {
+	face font.Face
+	cap  float64
 }
 
 // minTextScale is the smallest scale that a range or name is printed at to fit.
@@ -150,7 +156,7 @@ func splitBadge(rng string) (cost, rest string) {
 // fitBadges makes smaller faces for the ranges that are wider than the pill.
 // Only the part after the cost shrinks.
 func (r *renderer) fitBadges(f *sfnt.Font, size float64, tags []Tag) error {
-	r.badges = map[string]font.Face{}
+	r.badges = map[string]restFit{}
 	inner := r.badgeW - r.px(badgeHeight)*3/4
 	for _, t := range tags {
 		cost, rest := splitBadge(t.Range)
@@ -166,7 +172,7 @@ func (r *renderer) fitBadges(f *sfnt.Font, size float64, tags []Tag) error {
 		if err != nil {
 			return err
 		}
-		r.badges[t.Range] = face
+		r.badges[t.Range] = restFit{face: face, cap: r.badgeCap * scale}
 	}
 	return nil
 }
@@ -202,13 +208,13 @@ func (r *renderer) nameFace(name string) font.Face {
 	return r.name
 }
 
-// restFace is the face of the range after its cost: smaller if the range
-// does not fit the pill.
-func (r *renderer) restFace(rng string) font.Face {
+// restFace is the face and cap height of the range after its cost: smaller if
+// the range does not fit the pill.
+func (r *renderer) restFace(rng string) (font.Face, float64) {
 	if f, ok := r.badges[rng]; ok {
-		return f
+		return f.face, f.cap
 	}
-	return r.badge
+	return r.badge, r.badgeCap
 }
 
 // pillSpace is the length that the pill takes on the label, with the gap
@@ -289,16 +295,17 @@ func (r *renderer) render(t Tag, length int) *image.Gray {
 	fill(img, func(x, y float64) bool {
 		return inRoundRect(x, y, bx, mid-bh/2, bx+bw, mid+bh/2, bh/2)
 	}, color.Gray{})
-	// The cost prints at full size and the letters after it can be smaller,
-	// on one baseline.
+	// The cost prints at full size. The letters after it can be smaller, with
+	// their tops level with the top of the cost.
 	cost, rest := splitBadge(t.Range)
-	face := r.restFace(t.Range)
+	face, restCap := r.restFace(t.Range)
 	cw := float64(r.textWidth(r.badge, cost))
 	tw := cw + float64(r.textWidth(face, rest))
 	x := bx + (bw-tw)/2
 	white := color.Gray{Y: 0xff}
 	text(img, r.badge, cost, x, mid+r.badgeCap/2, white)
-	text(img, face, rest, x+cw, mid+r.badgeCap/2, white)
+	top := mid - r.badgeCap/2
+	text(img, face, rest, x+cw, top+restCap, white)
 	return img
 }
 
