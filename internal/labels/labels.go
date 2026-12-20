@@ -171,22 +171,39 @@ func Sample(tags []Tag, n int) []Tag {
 	return picked
 }
 
-// Select gives the tags whose text has filter, case ignored. "all" selects
-// every tag.
+// Select gives the tags whose text has filter, case ignored, in file order.
+// A filter can list several parts, separated by ";", such as
+// "Minions - 7; Tokens". "all" selects every tag.
 func Select(tags []Tag, filter string) ([]Tag, error) {
-	if strings.EqualFold(filter, "all") {
+	if strings.EqualFold(strings.TrimSpace(filter), "all") {
 		return tags, nil
 	}
-	var picked []Tag
-	for _, t := range tags {
-		if strings.Contains(strings.ToLower(t.String()), strings.ToLower(filter)) {
-			picked = append(picked, t)
+	picked := make([]bool, len(tags))
+	for part := range strings.SplitSeq(filter, ";") {
+		part = strings.ToLower(strings.TrimSpace(part))
+		if part == "" {
+			continue
+		}
+		found := false
+		for i, t := range tags {
+			if strings.Contains(strings.ToLower(t.String()), part) {
+				picked[i], found = true, true
+			}
+		}
+		if !found {
+			return nil, fmt.Errorf("no label has %q", part)
 		}
 	}
-	if len(picked) == 0 {
+	var out []Tag
+	for i, t := range tags {
+		if picked[i] {
+			out = append(out, t)
+		}
+	}
+	if len(out) == 0 {
 		return nil, fmt.Errorf("no label has %q", filter)
 	}
-	return picked, nil
+	return out, nil
 }
 
 // Job is a set of rendered labels.

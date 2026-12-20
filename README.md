@@ -76,7 +76,8 @@ Brother P-touch CUBE Plus (PT-P710BT).
    the print direction and the cuts.
 4. Run `mage sorcery:printLabels all`, or give a part of the label text, such
    as `mage sorcery:printLabels Minions` or
-   `mage sorcery:printLabels "Sites - A-D"`.
+   `mage sorcery:printLabels "Sites - A-D"`. Separate several parts with `;`,
+   such as `mage sorcery:printLabels "Minions - 7; Tokens"`.
 
 See [`docs/printing.md`](docs/printing.md#print-the-box-labels) for the printer
 setup.

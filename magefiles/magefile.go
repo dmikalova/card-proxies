@@ -487,7 +487,8 @@ func (Sorcery) Labels() error {
 }
 
 // PrintLabels prints the labels whose text has filter, such as "Minions" or
-// "Sites - A-D", or every label for "all", on the P-touch CUBE Plus. It finds
+// "Sites - A-D", or several parts separated by ";", or every label for "all",
+// on the P-touch CUBE Plus. It finds
 // the Bluetooth port of a paired printer, or set PTOUCH_PRINTER.
 func (Sorcery) PrintLabels(filter string) error {
 	return printLabels(func(tags []labels.Tag) ([]labels.Tag, error) {

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/dmikalova/card-proxies/internal/ptouch"
@@ -111,6 +112,20 @@ func TestSelect(t *testing.T) {
 	}
 	if _, err := Select(tags, "Auras"); err == nil {
 		t.Error("Auras: no error")
+	}
+	got, err := Select(tags, "sites ; Magics - 7+;avatars")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, tag := range got {
+		names = append(names, tag.String())
+	}
+	if want := "Avatars, Magics - 7+, Sites - A-D"; strings.Join(names, ", ") != want {
+		t.Errorf("Select of 3 parts = %q, want %q in file order", names, want)
+	}
+	if _, err := Select(tags, "Sites; Auras"); err == nil {
+		t.Error("Sites; Auras: no error for the part with no label")
 	}
 }
 

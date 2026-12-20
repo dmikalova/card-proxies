@@ -316,7 +316,8 @@ License.
    - the print is in the middle of the tape,
    - the printer cuts between the labels and after the last label.
 6. Run `mage sorcery:printLabels all`, or give a part of the label text, such
-   as `Minions` or `"Sites - A-D"`. The printer cuts after each label.
+   as `Minions` or `"Sites - A-D"`. Separate several parts with `;`, such as
+   `"Minions - 7; Tokens"`. The printer cuts after each label.
 
 The print targets print one tape color at a time, in the order of
 `labels.toml`. Before each color, the target names the tape and waits:
