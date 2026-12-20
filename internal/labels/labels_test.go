@@ -204,6 +204,9 @@ func TestNewJobMaxLength(t *testing.T) {
 
 func TestNewJobSplitRange(t *testing.T) {
 	cfg := testConfig()
+	// The cost of a split range keeps its size, so it needs a pill as wide as the
+	// Sites ranges of labels.toml.
+	cfg.Labels[2].Ranges = append(cfg.Labels[2].Ranges, "H-O")
 	plain, err := NewJob(cfg, cfg.Tags())
 	if err != nil {
 		t.Fatal(err)
@@ -236,5 +239,45 @@ func TestWritePreviews(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
 			t.Error(err)
 		}
+	}
+}
+
+func TestTagsRow(t *testing.T) {
+	cfg := testConfig()
+	cfg.Labels = append(
+		cfg.Labels,
+		Label{Name: "Notes", Color: "black", Ink: "white", Row: "Avatars"},
+	)
+	tags := cfg.Tags()
+	if got := tags[len(tags)-1].Row; got != "Avatars" {
+		t.Errorf("Notes row = %q, want Avatars", got)
+	}
+	if got := tags[0].Row; got != "Avatars" {
+		t.Errorf("Avatars row = %q, want its own name", got)
+	}
+	job, err := NewJob(cfg, tags)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Avatars and Notes share the first row, so the sheet has 3 rows, not 4.
+	rows := (job.sheet().Bounds().Dy() - previewGap) / (job.preview(0).Bounds().Dy() + previewGap)
+	if rows != 3 {
+		t.Errorf("preview has %d rows, want 3", rows)
+	}
+}
+
+func TestNoPillWithoutRange(t *testing.T) {
+	cfg := testConfig()
+	job, err := NewJob(cfg, cfg.Tags())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Avatars has no range: the right end of the label has no pill.
+	img := job.Images[0]
+	b := img.Bounds()
+	mid := b.Dy() / 2
+	x := b.Dx() - b.Dy()/2
+	if c := img.GrayAt(x, mid); c.Y != 0xff {
+		t.Errorf("Avatars has ink at (%d, %d), where a pill would be", x, mid)
 	}
 }

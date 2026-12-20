@@ -20,6 +20,7 @@ max_copies = 150
 # purple, pink, yellow, green, blue, red or silver. ink is the print color of
 # that tape: black (the default), white, gold, red or blue. The print targets
 # print one color at a time, and wait for a tape change between colors.
+# row puts the label in the preview row of another label, by its name.
 #
 # sorcerytcg.com sorts the X and 0 cost cards after the highest cost, so X/0 is
 # the last range.
@@ -50,7 +51,7 @@ color = "purple"
 [[label]]
 name = "Auras"
 type = "Aura"
-ranges = ["1-2", "3", "4", "5+"]
+ranges = ["1", "2", "3", "4", "5+"]
 color = "pink"
 
 [[label]]
@@ -66,19 +67,23 @@ color = "green"
 
 [[label]]
 name = "Notes"
+row = "Avatars"
 color = "black"
 ink = "white"
 
 [[label]]
 name = "Tokens"
+row = "Avatars"
 color = "black"
 ink = "white"
 
 [[label]]
 name = "Rubble"
+row = "Sites"
 color = "green"
 
 [[label]]
 name = "Extras"
+row = "Avatars"
 color = "black"
 ink = "white"

@@ -46,6 +46,9 @@ type Label struct {
 	Color string `toml:"color"`
 	// Ink is the print color of the tape. Empty is black.
 	Ink string `toml:"ink"`
+	// Row is the name of the label whose row of the preview this label joins.
+	// Empty starts a row of its own.
+	Row string `toml:"row"`
 	// Type is the card type of the label, such as "Minion". Split counts the
 	// copies of this type in each cost range.
 	Type string `toml:"type"`
@@ -58,6 +61,9 @@ type Tag struct {
 	Range string
 	Color string
 	Ink   string
+	// Row is the preview row of the tag: the label name, or the row of the
+	// label.
+	Row string
 }
 
 // tapeColors are the preview colors of the TZe tape colors.
@@ -132,6 +138,15 @@ func Load(path string) (*Config, error) {
 	if len(cfg.Labels) == 0 {
 		return nil, fmt.Errorf("%s has no [[label]]", path)
 	}
+	names := map[string]bool{}
+	for _, l := range cfg.Labels {
+		names[l.Name] = true
+	}
+	for _, l := range cfg.Labels {
+		if l.Row != "" && !names[l.Row] {
+			return nil, fmt.Errorf("%s: %s: row %q is not a label name", path, l.Name, l.Row)
+		}
+	}
 	for _, t := range cfg.Tags() {
 		if _, ok := tapeColors[t.Color]; !ok {
 			return nil, fmt.Errorf("%s: %s: unknown tape color %q", path, t.Name, t.Color)
@@ -149,11 +164,12 @@ func (c *Config) Tags() []Tag {
 	for _, l := range c.Labels {
 		tape := cmp.Or(strings.ToLower(l.Color), "white")
 		ink := cmp.Or(strings.ToLower(l.Ink), "black")
+		row := cmp.Or(l.Row, l.Name)
 		if len(l.Ranges) == 0 {
-			tags = append(tags, Tag{Name: l.Name, Color: tape, Ink: ink})
+			tags = append(tags, Tag{Name: l.Name, Color: tape, Ink: ink, Row: row})
 		}
 		for _, r := range l.Ranges {
-			tags = append(tags, Tag{Name: l.Name, Range: r, Color: tape, Ink: ink})
+			tags = append(tags, Tag{Name: l.Name, Range: r, Color: tape, Ink: ink, Row: row})
 		}
 	}
 	return tags
@@ -329,14 +345,19 @@ func (j *Job) preview(i int) *image.RGBA {
 	return out
 }
 
-// sheet lays out the previews of all labels, with one row for each name.
+// sheet lays out the previews of all labels, with one row for each row name,
+// in the order that each row first comes.
 func (j *Job) sheet() *image.RGBA {
 	var rows [][]*image.RGBA
+	index := map[string]int{}
 	for i := range j.Images {
-		if i == 0 || j.Tags[i].Name != j.Tags[i-1].Name {
+		ri, ok := index[j.Tags[i].Row]
+		if !ok {
+			ri = len(rows)
+			index[j.Tags[i].Row] = ri
 			rows = append(rows, nil)
 		}
-		rows[len(rows)-1] = append(rows[len(rows)-1], j.preview(i))
+		rows[ri] = append(rows[ri], j.preview(i))
 	}
 	// All labels have the same size.
 	size := rows[0][0].Bounds().Size()

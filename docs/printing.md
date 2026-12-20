@@ -307,7 +307,9 @@ License.
    A label with a `type`, such as `"Minion"`, splits each cost range that
    holds more than `max_copies` copies by the first letter of the card name,
    such as `2 A-G` and `2 H-R`. The copies come from `owned.toml` and
-   `printed.json`. A split range prints smaller to fit the pill.
+   `printed.json`. The letters of a split range print smaller to fit the
+   pill, and the cost keeps its size. A label with no ranges has no pill.
+   `row` puts a label in the preview row of another label.
 2. Run `mage sorcery:labels`, and look at `runs/labels/labels.png`. Each
    square of 4 x 4 pixels is one printer dot. The target also shows the
    copies of each range.
