@@ -247,6 +247,8 @@ func TestParseConfigRejectsBadCut(t *testing.T) {
 	for _, toml := range []string{
 		"[cut]\nregistration = 5\nmat = \"m\"\ntool = \"t\"\npressure = 1\nspeed = 1\npasses = 1\n",
 		"[cut]\nregistration = 4\n",
+		"[cut]\nregistration = 4\nmat = \"m\"\ntool = \"t\"\npressure = 1\nspeed = 1\npasses = 1\ncorner_radius = 0.0\n",
+		"[cut]\nregistration = 4\nmat = \"m\"\ntool = \"t\"\npressure = 1\nspeed = 1\npasses = 1\ncorner_radius = 20.0\n",
 		"[pdf]\nargs = [\"--registration\", \"4\"]\n",
 		"[pdf]\nargs = [\"--specialty=a4-commander\"]\n",
 	} {
@@ -406,5 +408,26 @@ func TestSheetWithout(t *testing.T) {
 	}
 	if _, err := s.Without(all); err == nil {
 		t.Error("Without accepted a skip of every slot")
+	}
+}
+
+func TestCutConfigApplyTo(t *testing.T) {
+	s := testSheet(t)
+	c := testCutConfig()
+	if got := c.ApplyTo(s); !near(got.Radius, 3) {
+		t.Errorf("radius with no corner_radius = %v, want the layout 3", got.Radius)
+	}
+	r := 4.8
+	c.CornerRadius = &r
+	got := c.ApplyTo(s)
+	if !near(got.Radius, 4.8) || !near(s.Radius, 3) {
+		t.Errorf(
+			"radius = %v, layout radius = %v; want 4.8 and an unchanged 3",
+			got.Radius,
+			s.Radius,
+		)
+	}
+	if !strings.Contains(string(CutSVG(got, 1, false)), " A 4.8 4.8 0 0 1 ") {
+		t.Error("CutSVG does not cut the corner_radius")
 	}
 }

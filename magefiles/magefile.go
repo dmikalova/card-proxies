@@ -370,8 +370,12 @@ func cutSheet(cfg *sorcery.Config, slot int) (*sorcery.Sheet, error) {
 	}
 	paper, card := sorcery.PDFSizes(cfg.PDF.Args)
 	sheet, err := sorcery.LayoutSheet(layouts, paper, card)
-	if err != nil || slot == 0 {
-		return sheet, err
+	if err != nil {
+		return nil, err
+	}
+	sheet = cfg.Cut.ApplyTo(sheet)
+	if slot == 0 {
+		return sheet, nil
 	}
 	return sheet.Slot(slot)
 }
@@ -488,8 +492,8 @@ func (Sorcery) Labels() error {
 
 // PrintLabels prints the labels whose text has filter, such as "Minions" or
 // "Sites - A-D", or several parts separated by ";", or every label for "all",
-// on the P-touch CUBE Plus. It finds
-// the Bluetooth port of a paired printer, or set PTOUCH_PRINTER.
+// on the P-touch CUBE Plus. It finds the Bluetooth port of a paired printer,
+// or set PTOUCH_PRINTER.
 func (Sorcery) PrintLabels(filter string) error {
 	return printLabels(func(tags []labels.Tag) ([]labels.Tag, error) {
 		return labels.Select(tags, filter)

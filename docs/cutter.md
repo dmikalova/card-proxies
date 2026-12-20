@@ -62,6 +62,17 @@ Traps:
   exist, so the driver skips the call.
 - Close Silhouette Studio before a cut. It keeps the USB connection.
 
+## Corner radius
+
+The official card images have a 4.8 mm corner radius. The silhouette-card-maker
+layout uses 3 mm, so the cut corners were tighter than the real cards.
+`corner_radius` in `[cut]` replaces the layout radius.
+
+Method: fit the clear area of each corner of the cached official images, 744
+x 1039 px at 300 ppi (63 x 88 mm). A corner of radius r has a clear area of
+r squared times (1 - pi / 4). The median of 680 corners is 56.6 px, 4.80 mm.
+The range is 4.73 to 4.89 mm.
+
 ## Registration marks
 
 silhouette-card-maker prints 20 mm marks, 1 mm thick, 10 mm from the paper

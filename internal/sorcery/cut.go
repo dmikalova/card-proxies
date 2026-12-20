@@ -42,10 +42,27 @@ type CutConfig struct {
 	// the cutter is told, in mm. Nil sends the size that the PDF prints.
 	MarkLength    *float64 `toml:"mark_length"`
 	MarkThickness *float64 `toml:"mark_thickness"`
+	// CornerRadius replaces the card corner radius of the layout, in mm. Nil
+	// cuts the layout radius.
+	CornerRadius *float64 `toml:"corner_radius"`
 	// XOffset and YOffset move the cut against the print, in mm. A positive
 	// X moves the cut right and a positive Y moves it down.
 	XOffset float64 `toml:"x_offset"`
 	YOffset float64 `toml:"y_offset"`
+}
+
+// maxCornerRadius is the largest corner radius that cut.corner_radius takes, in
+// mm. It keeps a straight edge on the narrowest card.
+const maxCornerRadius = 10.0
+
+// ApplyTo gives a copy of the sheet with the cut settings that change its
+// shape: the corner radius.
+func (c *CutConfig) ApplyTo(s *Sheet) *Sheet {
+	out := *s
+	if c.CornerRadius != nil {
+		out.Radius = *c.CornerRadius
+	}
+	return &out
 }
 
 func (c *CutConfig) validate() error {
@@ -58,6 +75,16 @@ func (c *CutConfig) validate() error {
 	}
 	if c.Pressure < 1 || c.Speed < 1 || c.Passes < 1 {
 		errs = append(errs, errors.New("set cut.pressure, cut.speed and cut.passes to 1 or more"))
+	}
+	if r := c.CornerRadius; r != nil && (*r <= 0 || *r > maxCornerRadius) {
+		errs = append(
+			errs,
+			fmt.Errorf(
+				"cut.corner_radius is %v: use more than 0 and up to %v mm",
+				*r,
+				maxCornerRadius,
+			),
+		)
 	}
 	return errors.Join(errs...)
 }

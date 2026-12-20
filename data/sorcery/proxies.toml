@@ -84,6 +84,10 @@ search_margin_y = 0.0
 # 3 marks were found with 0.5.
 mark_thickness = 0.5
 # Move the cut against the print, in mm: + x moves right, + y moves down.
+# The corner radius of the cut, in mm. The silhouette-card-maker layout uses 3,
+# but the official card images have a 4.8 mm radius: the median fit of 680
+# corners of the cached 744 x 1039 px images at 300 ppi, 4.73 to 4.89 mm.
+corner_radius = 4.8
 x_offset = 0.0
 y_offset = 0.0
 
