@@ -20,6 +20,9 @@ max_length = 56
 #
 # sorcerytcg.com sorts the X and 0 cost cards after the highest cost, so X/0 is
 # the last range.
+#
+# A cost with many cards splits by the first letter of the card name, with
+# about the same number of copies in each part. Sites split the same way.
 
 [[label]]
 name = "Avatars"
@@ -28,12 +31,18 @@ ink = "white"
 
 [[label]]
 name = "Minions"
-ranges = ["1", "2", "3", "4", "5", "6", "7", "8+", "X/0"]
+ranges = [
+  "1 A-O", "1 P-Z", "2 A-M", "2 N-Z", "3 A-M", "3 N-Z", "4 A-L", "4 M-Z",
+  "5", "6", "7", "8+", "X/0",
+]
 color = "orange"
 
 [[label]]
 name = "Magics"
-ranges = ["1", "2", "3", "4", "5", "6", "7+", "X/0"]
+ranges = [
+  "1", "2 A-G", "2 H-Z", "3 A-H", "3 I-Z", "4 A-G", "4 H-Z", "5", "6", "7+",
+  "X/0",
+]
 color = "purple"
 
 [[label]]
@@ -48,7 +57,7 @@ color = "yellow"
 
 [[label]]
 name = "Sites"
-ranges = ["A-D", "E-L", "M-R", "S-Z"]
+ranges = ["A-B", "C-G", "H-O", "P-S", "T-Z"]
 color = "green"
 
 [[label]]
@@ -64,3 +73,8 @@ ink = "white"
 [[label]]
 name = "Rubble"
 color = "green"
+
+[[label]]
+name = "Extras"
+color = "black"
+ink = "white"

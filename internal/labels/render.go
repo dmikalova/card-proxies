@@ -48,11 +48,28 @@ type renderer struct {
 	// baseline. One baseline for all names lines up a row of labels.
 	nameTop, nameBottom float64
 	badgeCap            float64
-	// badgeW is the width of every badge: the width of the widest range.
+	// badgeW is the width of every badge: the width of the widest range with no
+	// space, such as X/0 or A-B.
 	badgeW int
+	// badges and names hold smaller faces for the ranges and names that do not
+	// fit at the normal size.
+	badges map[string]fitFace
+	names  map[string]fitFace
 }
 
-func newRenderer(height int, tags []Tag) (*renderer, error) {
+// fitFace is a font face that is scaled down to fit, with its cap height.
+type fitFace struct {
+	face font.Face
+	cap  float64
+}
+
+// minTextScale is the smallest scale that a range or name is printed at to fit.
+const minTextScale = 0.6
+
+// newRenderer makes the faces for the tags. maxWidth is the longest label, in
+// dots without the feed margins, or 0 for no maximum. A name that makes a
+// label longer prints smaller.
+func newRenderer(height int, tags []Tag, maxWidth int) (*renderer, error) {
 	nameFont, err := loadFont("fonts/GrenzeGotisch-Bold.ttf")
 	if err != nil {
 		return nil, err
@@ -94,12 +111,97 @@ func newRenderer(height int, tags []Tag) (*renderer, error) {
 	if r.badge, err = newFace(badgeFont, badgeSize); err != nil {
 		return nil, err
 	}
-	for _, t := range tags {
-		if t.Range != "" {
-			r.badgeW = max(r.badgeW, r.badgeWidth(t.Range))
-		}
+	r.badgeW = r.pillWidth(tags)
+	if err := r.fitBadges(badgeFont, badgeSize, tags); err != nil {
+		return nil, err
+	}
+	if err := r.fitNames(nameFont, nameSize, tags, maxWidth); err != nil {
+		return nil, err
 	}
 	return r, nil
+}
+
+// pillWidth is the width of the widest range with no space. A split range,
+// such as "2 N-Z", prints smaller in that pill, so that it does not make every
+// label longer.
+func (r *renderer) pillWidth(tags []Tag) int {
+	w, split := 0, 0
+	for _, t := range tags {
+		if t.Range == "" {
+			continue
+		}
+		if strings.Contains(t.Range, " ") {
+			split = max(split, r.badgeWidth(t.Range))
+		} else {
+			w = max(w, r.badgeWidth(t.Range))
+		}
+	}
+	if w == 0 {
+		return split
+	}
+	return w
+}
+
+// fitBadges makes smaller faces for the ranges that are wider than the pill.
+func (r *renderer) fitBadges(f *sfnt.Font, size float64, tags []Tag) error {
+	r.badges = map[string]fitFace{}
+	inner := r.badgeW - r.px(badgeHeight)*3/4
+	for _, t := range tags {
+		tw := r.textWidth(r.badge, badgeLabel(t.Range))
+		if t.Range == "" || tw <= inner {
+			continue
+		}
+		scale := float64(inner) / float64(tw)
+		if scale < minTextScale {
+			return fmt.Errorf("the range %q is too wide for the pill: shorten it", t.Range)
+		}
+		face, err := newFace(f, size*scale)
+		if err != nil {
+			return err
+		}
+		r.badges[t.Range] = fitFace{face: face, cap: r.badgeCap * scale}
+	}
+	return nil
+}
+
+// fitNames makes smaller faces for the names that make a label longer than
+// maxWidth. A name that needs less than minTextScale keeps its size, so that
+// NewJob reports the label as too long.
+func (r *renderer) fitNames(f *sfnt.Font, size float64, tags []Tag, maxWidth int) error {
+	r.names = map[string]fitFace{}
+	if maxWidth <= 0 {
+		return nil
+	}
+	avail := maxWidth - r.px(lead) - r.px(gap) - r.badgeW - r.px(padding)
+	for _, t := range tags {
+		tw := r.textWidth(r.name, t.Name)
+		if tw <= avail || float64(avail)/float64(tw) < minTextScale {
+			continue
+		}
+		face, err := newFace(f, size*float64(avail)/float64(tw))
+		if err != nil {
+			return err
+		}
+		r.names[t.Name] = fitFace{face: face}
+	}
+	return nil
+}
+
+// nameFace is the face of the name: smaller if it does not fit.
+func (r *renderer) nameFace(name string) font.Face {
+	if f, ok := r.names[name]; ok {
+		return f.face
+	}
+	return r.name
+}
+
+// badgeFace is the face and cap height of the range: smaller if it does not
+// fit the pill.
+func (r *renderer) badgeFace(rng string) (font.Face, float64) {
+	if f, ok := r.badges[rng]; ok {
+		return f.face, f.cap
+	}
+	return r.badge, r.badgeCap
 }
 
 func loadFont(name string) (*sfnt.Font, error) {
@@ -143,7 +245,16 @@ func (r *renderer) badgeWidth(s string) int {
 
 // naturalWidth is the shortest label that holds the tag.
 func (r *renderer) naturalWidth(t Tag) int {
-	return r.px(lead) + r.textWidth(r.name, t.Name) + r.px(gap) + r.badgeW + r.px(padding)
+	return r.px(
+		lead,
+	) + r.textWidth(
+		r.nameFace(t.Name),
+		t.Name,
+	) + r.px(
+		gap,
+	) + r.badgeW + r.px(
+		padding,
+	)
 }
 
 // render draws the tag on a label of length dots: a frame, the name and, on
@@ -160,7 +271,7 @@ func (r *renderer) render(t Tag, length int) *image.Gray {
 
 	pad := float64(r.px(padding))
 	baseline := mid - (r.nameTop+r.nameBottom)/2
-	text(img, r.name, t.Name, float64(r.px(lead)), baseline, color.Gray{})
+	text(img, r.nameFace(t.Name), t.Name, float64(r.px(lead)), baseline, color.Gray{})
 
 	bw := float64(r.badgeW)
 	bh := float64(r.px(badgeHeight))
@@ -173,8 +284,9 @@ func (r *renderer) render(t Tag, length int) *image.Gray {
 		return img
 	}
 	label := badgeLabel(t.Range)
-	tw := float64(r.textWidth(r.badge, label))
-	text(img, r.badge, label, bx+(bw-tw)/2, mid+r.badgeCap/2, color.Gray{Y: 0xff})
+	face, capHeight := r.badgeFace(t.Range)
+	tw := float64(r.textWidth(face, label))
+	text(img, face, label, bx+(bw-tw)/2, mid+capHeight/2, color.Gray{Y: 0xff})
 	return img
 }
 

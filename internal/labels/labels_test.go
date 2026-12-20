@@ -186,9 +186,39 @@ func TestNewJobMaxLength(t *testing.T) {
 	if _, err := NewJob(cfg, cfg.Tags()); err != nil {
 		t.Errorf("labels of max_length: %v", err)
 	}
+	// A name 1 mm too long prints smaller, so that the label fits.
 	cfg.MaxLength--
+	short, err := NewJob(cfg, cfg.Tags())
+	if err != nil {
+		t.Fatalf("labels 1 mm over max_length: %v", err)
+	}
+	if got := math.Round(short.LengthMM()); got > cfg.MaxLength {
+		t.Errorf("labels are %v mm, want max_length %v mm", got, cfg.MaxLength)
+	}
+	// A name cannot shrink past minTextScale.
+	cfg.MaxLength = math.Round(job.LengthMM() / 2)
 	if _, err := NewJob(cfg, cfg.Tags()); err == nil {
-		t.Error("labels 1 mm over max_length: no error")
+		t.Error("labels twice max_length: no error")
+	}
+}
+
+func TestNewJobSplitRange(t *testing.T) {
+	cfg := testConfig()
+	plain, err := NewJob(cfg, cfg.Tags())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Labels[1].Ranges = append(cfg.Labels[1].Ranges, "2 N-Z")
+	split, err := NewJob(cfg, cfg.Tags())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := split.Images[0].Bounds().Dx(), plain.Images[0].Bounds().Dx(); got != want {
+		t.Errorf("a split range makes the labels %d dots, want %d", got, want)
+	}
+	cfg.Labels[1].Ranges = append(cfg.Labels[1].Ranges, "2 A-Z and more")
+	if _, err := NewJob(cfg, cfg.Tags()); err == nil {
+		t.Error("a range too wide for the pill: no error")
 	}
 }
 

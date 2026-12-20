@@ -220,7 +220,11 @@ func NewJob(cfg *Config, tags []Tag) (*Job, error) {
 	if err != nil {
 		return nil, err
 	}
-	r, err := newRenderer(tape.Dots, cfg.Tags())
+	maxWidth := 0
+	if cfg.MaxLength > 0 {
+		maxWidth = int(cfg.MaxLength*ptouch.DPI/25.4) - 2*feedDots
+	}
+	r, err := newRenderer(tape.Dots, cfg.Tags(), maxWidth)
 	if err != nil {
 		return nil, err
 	}
