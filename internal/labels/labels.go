@@ -30,6 +30,10 @@ type Config struct {
 	// MaxLength is the longest label that fits, in whole mm, with the feed
 	// margins, as mage sorcery:labels gives it. 0 sets no maximum.
 	MaxLength float64 `toml:"max_length"`
+	// MaxCopies is the most copies of a cost range of a label with a type. A
+	// range with more splits by the first letter of the card name. 0 splits
+	// nothing.
+	MaxCopies int     `toml:"max_copies"`
 	Labels    []Label `toml:"label"`
 }
 
@@ -42,6 +46,9 @@ type Label struct {
 	Color string `toml:"color"`
 	// Ink is the print color of the tape. Empty is black.
 	Ink string `toml:"ink"`
+	// Type is the card type of the label, such as "Minion". Split counts the
+	// copies of this type in each cost range.
+	Type string `toml:"type"`
 }
 
 // Tag is one printed label: a name and a range, which can be empty, on a

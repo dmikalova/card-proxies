@@ -389,3 +389,44 @@ func PDFArgs(p Paths, id string, cfg *Config) ([]string, error) {
 	}
 	return append(args, cfg.PDF.Args...), nil
 }
+
+// CollectionCard is a card of the collection with its copies.
+type CollectionCard struct {
+	Name   string
+	Type   string
+	Cost   *int
+	Copies int
+}
+
+// Collection lists the cards that the collection holds: the owned copies of
+// owned.toml and the printed proxies of the ledger.
+func Collection(p Paths) ([]CollectionCard, error) {
+	catalog, err := loadCatalog(p)
+	if err != nil {
+		return nil, err
+	}
+	owned, _, err := loadOwned(p, catalog)
+	if err != nil {
+		return nil, err
+	}
+	ledger, err := loadLedger(p)
+	if err != nil {
+		return nil, err
+	}
+	return collectionOf(catalog, owned, ledger.PrintedByCard()), nil
+}
+
+func collectionOf(catalog *Catalog, owned, printed map[string]int) []CollectionCard {
+	var cards []CollectionCard
+	for i := range catalog.Cards {
+		c := &catalog.Cards[i]
+		n := ownedOf(c, "", owned) + printed[c.ID]
+		if n > 0 {
+			cards = append(
+				cards,
+				CollectionCard{Name: c.Name, Type: c.Engine.Type, Cost: c.Engine.Cost, Copies: n},
+			)
+		}
+	}
+	return cards
+}

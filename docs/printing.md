@@ -304,8 +304,13 @@ License.
 1. Edit `data/sorcery/labels.toml`. Each `[[label]]` prints one label for
    each of its `ranges`, or one label with the name only. Its `color` is the
    TZe tape color, and its `ink` is the print color of that tape.
+   A label with a `type`, such as `"Minion"`, splits each cost range that
+   holds more than `max_copies` copies by the first letter of the card name,
+   such as `2 A-G` and `2 H-R`. The copies come from `owned.toml` and
+   `printed.json`. A split range prints smaller to fit the pill.
 2. Run `mage sorcery:labels`, and look at `runs/labels/labels.png`. Each
-   square of 4 x 4 pixels is one printer dot.
+   square of 4 x 4 pixels is one printer dot. The target also shows the
+   copies of each range.
 3. Turn on the printer.
 4. Connect the printer over USB, and allow the accessory to connect. Run
    `mage sorcery:labelPrinter` one time. It adds the CUPS queue `PT_P710BT`,

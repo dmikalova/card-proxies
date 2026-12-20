@@ -460,8 +460,16 @@ const printerEnv = "PTOUCH_PRINTER"
 
 // Labels renders the storage box labels of data/sorcery/labels.toml to
 // runs/labels/: a preview of each label, labels.png with all of them, and the
-// print job labels.bin. It prints nothing.
+// print job labels.bin. First it splits the large cost ranges by the cards of
+// the collection, and shows the copies of each range. It prints no labels.
 func (Sorcery) Labels() error {
+	_, parts, err := loadLabels()
+	if err != nil {
+		return err
+	}
+	for _, part := range parts {
+		fmt.Printf("%-10s %-7s %4d copies\n", part.Name, part.Range, part.Copies)
+	}
 	job, err := labelJob(func(tags []labels.Tag) ([]labels.Tag, error) { return tags, nil })
 	if err != nil {
 		return err
@@ -586,11 +594,7 @@ func ask(in *bufio.Reader, prompt string) (string, error) {
 }
 
 func labelJob(pick func([]labels.Tag) ([]labels.Tag, error)) (*labels.Job, error) {
-	p, err := projectPaths()
-	if err != nil {
-		return nil, err
-	}
-	cfg, err := labels.Load(p.Labels())
+	cfg, _, err := loadLabels()
 	if err != nil {
 		return nil, err
 	}
@@ -634,4 +638,26 @@ func silhouetteCardMaker() (dir, python string, err error) {
 		)
 	}
 	return dir, python, nil
+}
+
+// loadLabels reads labels.toml and splits its large cost ranges by the cards
+// of the collection.
+func loadLabels() (*labels.Config, []labels.Part, error) {
+	p, err := projectPaths()
+	if err != nil {
+		return nil, nil, err
+	}
+	cfg, err := labels.Load(p.Labels())
+	if err != nil {
+		return nil, nil, err
+	}
+	collection, err := sorcery.Collection(p)
+	if err != nil {
+		return nil, nil, err
+	}
+	cards := make([]labels.Card, len(collection))
+	for i, c := range collection {
+		cards[i] = labels.Card{Name: c.Name, Type: c.Type, Cost: c.Cost, Copies: c.Copies}
+	}
+	return cfg, cfg.Split(cards), nil
 }

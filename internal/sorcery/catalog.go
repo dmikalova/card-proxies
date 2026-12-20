@@ -41,6 +41,8 @@ type Engine struct {
 	Category string `json:"category"`
 	// Rarity is empty for Avatars and tokens.
 	Rarity string `json:"rarity"`
+	// Cost is the mana cost. It is nil for an X cost, Sites and Avatars.
+	Cost *int `json:"cost"`
 	// Back is the other face of a double-faced card, and nil for every other
 	// card.
 	Back *struct {

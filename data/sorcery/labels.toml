@@ -13,6 +13,9 @@ length = 0
 # if they are longer. 56 mm is the length of the first full print.
 max_length = 56
 
+# max_copies is the most copies of one cost range: about one box.
+max_copies = 150
+
 # Each [[label]] prints on the TZe tape of its color: white, black, orange,
 # purple, pink, yellow, green, blue, red or silver. ink is the print color of
 # that tape: black (the default), white, gold, red or blue. The print targets
@@ -21,8 +24,11 @@ max_length = 56
 # sorcerytcg.com sorts the X and 0 cost cards after the highest cost, so X/0 is
 # the last range.
 #
-# A cost with many cards splits by the first letter of the card name, with
-# about the same number of copies in each part. Sites split the same way.
+# A label with a type counts the copies of that card type in each cost range,
+# from owned.toml and printed.json. A cost range with more than max_copies
+# splits by the first letter of the card name, such as "2 A-H" and "2 I-Z",
+# with about the same number of copies in each part. mage sorcery:labels
+# prints the copies of each range. Sites keep their own letter ranges.
 
 [[label]]
 name = "Avatars"
@@ -31,27 +37,25 @@ ink = "white"
 
 [[label]]
 name = "Minions"
-ranges = [
-  "1 A-O", "1 P-Z", "2 A-M", "2 N-Z", "3 A-M", "3 N-Z", "4 A-L", "4 M-Z",
-  "5", "6", "7", "8+", "X/0",
-]
+type = "Minion"
+ranges = ["1", "2", "3", "4", "5", "6", "7", "8+", "X/0"]
 color = "orange"
 
 [[label]]
 name = "Magics"
-ranges = [
-  "1", "2 A-G", "2 H-Z", "3 A-H", "3 I-Z", "4 A-G", "4 H-Z", "5", "6", "7+",
-  "X/0",
-]
+type = "Magic"
+ranges = ["1", "2", "3", "4", "5", "6", "7+", "X/0"]
 color = "purple"
 
 [[label]]
 name = "Auras"
+type = "Aura"
 ranges = ["1-2", "3", "4", "5+"]
 color = "pink"
 
 [[label]]
 name = "Artifacts"
+type = "Artifact"
 ranges = ["1", "2", "3", "4", "5+", "X/0"]
 color = "yellow"
 

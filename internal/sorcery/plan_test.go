@@ -104,3 +104,17 @@ func TestPlanRoundTrip(t *testing.T) {
 		t.Errorf("ParsePlan = %+v", got)
 	}
 }
+
+func TestCollectionOf(t *testing.T) {
+	c := testCatalog(t)
+	sage := mustCard(t, c, "Fireball")
+	owned := map[string]int{sage.Printings[0].ID: 2}
+	cards := collectionOf(c, owned, map[string]int{sage.ID: 1, mustCard(t, c, "Druid").ID: 3})
+	got := map[string]int{}
+	for _, card := range cards {
+		got[card.Name] = card.Copies
+	}
+	if len(got) != 2 || got["Fireball"] != 3 || got["Druid"] != 3 {
+		t.Errorf("collection = %v, want Fireball 3 (2 owned, 1 printed) and Druid 3", got)
+	}
+}
