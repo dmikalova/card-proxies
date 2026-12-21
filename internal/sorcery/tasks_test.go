@@ -253,3 +253,19 @@ func TestPruneCache(t *testing.T) {
 		t.Errorf("pruneCache of a missing directory = %d, %v", removed, err)
 	}
 }
+
+func TestCheckAvatarBack(t *testing.T) {
+	entries := []Entry{{Name: "Druid", Type: TypeAvatar, Print: 1}}
+	backs := &Backs{Spellbook: []byte("s"), Atlas: []byte("a")}
+	if err := checkAvatarBack(entries, backs, "backs"); err == nil ||
+		!strings.Contains(err.Error(), avatarBack) {
+		t.Errorf("checkAvatarBack = %v, want a refusal without an avatar back", err)
+	}
+	if err := checkAvatarBack(entries, nil, "backs"); err != nil {
+		t.Errorf("checkAvatarBack with fronts only = %v, want nil", err)
+	}
+	backs.Avatar = []byte("v")
+	if err := checkAvatarBack(entries, backs, "backs"); err != nil {
+		t.Errorf("checkAvatarBack = %v, want nil", err)
+	}
+}

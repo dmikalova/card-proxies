@@ -39,3 +39,19 @@ func TestLedger(t *testing.T) {
 		t.Errorf("run r1 = %+v, want only the printed card", back.Runs[0])
 	}
 }
+
+func TestPrintedAfter(t *testing.T) {
+	l := &Ledger{Runs: []Run{
+		{ID: "a", Cards: []RunCard{{CardID: "druid", Quantity: 1}}},
+		{ID: "b", Cards: []RunCard{{CardID: "druid", Quantity: 2}}},
+	}}
+	if got, err := l.PrintedAfter("a"); err != nil || got["druid"] != 2 {
+		t.Errorf("PrintedAfter(a) = %v, %v; want druid 2", got, err)
+	}
+	if got, err := l.PrintedAfter(""); err != nil || got["druid"] != 3 {
+		t.Errorf("PrintedAfter() = %v, %v; want druid 3", got, err)
+	}
+	if _, err := l.PrintedAfter("c"); err == nil {
+		t.Error("PrintedAfter accepted a run that is not in the ledger")
+	}
+}

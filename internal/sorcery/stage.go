@@ -25,10 +25,12 @@ const MinPPI = 250
 
 // Back image names in the backs directory, without the extension. Each can
 // be a PNG or a JPEG. These are the proxy backs: the official backs with a
-// PROXY logo in place of the Sorcery logo.
+// PROXY logo in place of the Sorcery logo. The avatar back is the spellbook
+// back with AVATAR in place of SPELLBOOK.
 const (
 	spellbookBack = "spellbook-claude"
 	atlasBack     = "atlas-claude"
+	avatarBack    = "avatar-claude"
 )
 
 // backExtensions are the file extensions of a card back image.
@@ -50,12 +52,29 @@ type Backs struct {
 	Spellbook []byte
 	// Atlas is in portrait orientation, as the card images show Sites.
 	Atlas []byte
+	// Avatar is nil if the backs directory has no avatar back.
+	Avatar []byte
+}
+
+// of returns the back of the entry for double_sided/, or nil if the entry
+// takes the spellbook back in back/.
+func (b *Backs) of(e *Entry) []byte {
+	switch {
+	case b == nil:
+		return nil
+	case e.Atlas():
+		return b.Atlas
+	case e.Avatar():
+		return b.Avatar
+	default:
+		return nil
+	}
 }
 
 // LoadBacks reads the spellbook and atlas backs from dir, as PNG or JPEG,
 // and returns them as PNG. It returns nil if neither exists, which prints
 // fronts only. One without the other is an error, because Sites would get
-// the spellbook back.
+// the spellbook back. The avatar back is optional.
 func LoadBacks(dir string) (*Backs, error) {
 	spellbook, err := readBack(dir, spellbookBack)
 	if err != nil {
@@ -84,7 +103,17 @@ func LoadBacks(dir string) (*Backs, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s back: %w", atlasBack, err)
 	}
-	return &Backs{Spellbook: spellbookPNG, Atlas: atlasPNG}, nil
+	backs := &Backs{Spellbook: spellbookPNG, Atlas: atlasPNG}
+	avatar, err := readBack(dir, avatarBack)
+	if err != nil {
+		return nil, err
+	}
+	if avatar != nil {
+		if backs.Avatar, err = toPNG(avatar, false); err != nil {
+			return nil, fmt.Errorf("%s back: %w", avatarBack, err)
+		}
+	}
+	return backs, nil
 }
 
 // readBack reads the back image of name with one of backExtensions. It
@@ -297,8 +326,8 @@ func writeFileAtomic(path string, data []byte) error {
 }
 
 // Stage writes a run to runDir: a front image for each copy, the spellbook
-// back in back/, an atlas back in double_sided/ for each Site copy, and the
-// plan. It empties those directories first, so that a run staged again holds
+// back in back/, an atlas back in double_sided/ for each Site copy, an
+// avatar back there for each Avatar copy if backs has one, and the plan. It empties those directories first, so that a run staged again holds
 // no old files. images maps each printing slug to its cached image.
 func Stage(runDir string, entries []Entry, images map[string]string, backs *Backs) error {
 	for _, dir := range []string{frontDir, backDir, doubleSidedDir} {
@@ -330,13 +359,13 @@ func Stage(runDir string, entries []Entry, images map[string]string, backs *Back
 			); err != nil {
 				return fmt.Errorf("write %s: %w", name, err)
 			}
-			if backs != nil && e.Atlas() {
+			if back := backs.of(e); back != nil {
 				if err := os.WriteFile(
 					filepath.Join(runDir, doubleSidedDir, name),
-					backs.Atlas,
+					back,
 					0o600,
 				); err != nil {
-					return fmt.Errorf("write the atlas back of %s: %w", name, err)
+					return fmt.Errorf("write the back of %s: %w", name, err)
 				}
 			}
 		}

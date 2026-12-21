@@ -58,6 +58,21 @@ func (l *Ledger) PrintedByCard() map[string]int {
 	return byCard
 }
 
+// PrintedAfter adds up the printed copies of each card in the runs after the
+// run through, keyed by card ID. With an empty through it counts every run.
+// It is an error if the ledger does not hold the run through.
+func (l *Ledger) PrintedAfter(through string) (map[string]int, error) {
+	if through == "" {
+		return l.PrintedByCard(), nil
+	}
+	i := slices.IndexFunc(l.Runs, func(r Run) bool { return r.ID == through })
+	if i < 0 {
+		return nil, fmt.Errorf("run %s is not in the ledger", through)
+	}
+	later := Ledger{Runs: l.Runs[i+1:]}
+	return later.PrintedByCard(), nil
+}
+
 // Record adds the printed entries of a run's plan. It refuses a run ID that
 // the ledger already holds, so that a run is not counted twice.
 func (l *Ledger) Record(id string, entries []Entry) error {

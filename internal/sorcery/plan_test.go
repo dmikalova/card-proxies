@@ -26,9 +26,12 @@ func TestBuildPlan(t *testing.T) {
 	}
 	// 4 old Beta copies and 1 updated copy of Fireball.
 	owned := map[string]int{"galahad-f": 1, "fireball-beta": 4, "fireball-fvl": 1, "druid-bt": 1}
-	printed := map[string]int{"fireball": 1}
+	ledger := &Ledger{Runs: []Run{{ID: "r1", Cards: []RunCard{{CardID: "fireball", Quantity: 1}}}}}
 
-	entries := BuildPlan(lines, owned, printed)
+	entries, err := BuildPlan(lines, owned, ledger)
+	if err != nil {
+		t.Fatalf("BuildPlan: %v", err)
+	}
 
 	type row struct {
 		Name   string
@@ -83,10 +86,55 @@ func TestBuildPlanTakesTheLargerNeed(t *testing.T) {
 			OwnedPrintingOnly: true,
 		},
 	}
-	entries := BuildPlan(lines, map[string]int{"fireball-beta": 3}, nil)
+	entries, err := BuildPlan(lines, map[string]int{"fireball-beta": 3}, nil)
+	if err != nil {
+		t.Fatalf("BuildPlan: %v", err)
+	}
 
 	if e := entries[0]; e.Print != 3 || e.Printing != "008-fireball-pd-s" || e.Owned != 0 {
 		t.Errorf("entry = %+v, want 3 copies of the errata printing", e)
+	}
+}
+
+func TestBuildPlanReplaceThrough(t *testing.T) {
+	c := testCatalog(t)
+	druid := mustCard(t, c, "Druid")
+	replace := func(through string) []Line {
+		return []Line{
+			{Card: druid, Printing: druid.Printings[0], Group: "avatars", Quantity: 1},
+			{
+				Card:           druid,
+				Printing:       druid.Printings[0],
+				Group:          "new-backs",
+				Quantity:       1,
+				ReplaceThrough: through,
+			},
+		}
+	}
+	druidRun := func(id string) Run {
+		return Run{ID: id, Cards: []RunCard{{CardID: druid.ID, Quantity: 1}}}
+	}
+	ledger := &Ledger{Runs: []Run{druidRun("old")}}
+
+	entries, err := BuildPlan(replace("old"), nil, ledger)
+	if err != nil {
+		t.Fatalf("BuildPlan: %v", err)
+	}
+	if e := entries[0]; e.Print != 1 || e.Printed != 0 {
+		t.Errorf("entry = %+v, want 1 new copy in place of the old run", e)
+	}
+
+	ledger.Runs = append(ledger.Runs, druidRun("new"))
+	entries, err = BuildPlan(replace("old"), nil, ledger)
+	if err != nil {
+		t.Fatalf("BuildPlan: %v", err)
+	}
+	if e := entries[0]; e.Print != 0 {
+		t.Errorf("entry = %+v, want no copy after the replacement run", e)
+	}
+
+	if _, err := BuildPlan(replace("missing"), nil, ledger); err == nil {
+		t.Error("BuildPlan accepted a run that is not in the ledger")
 	}
 }
 

@@ -28,12 +28,11 @@ quantity = 1
 
 [[owned]]
 group = "avatars"
-note = "The Avatars that I own. The other 11 are in the avatars want group of proxies.toml."
+note = "The Avatars that I own. printed.json holds the proxies of Dragonlord, Flamecaller, Geomancer, Sparkmage and Waveshaper."
 quantity = 1
 cards = [
   "Animist", "Archimago", "Battlemage", "Bladedancer", "Corruptor",
-  "Deathspeaker", "Dragonlord", "Druid", "Elementalist", "Enchantress",
-  "Flamecaller", "Frost Mage", "Geomancer", "Harbinger", "Interrogator",
-  "Ironclad", "Lavamancer", "Necromancer", "Persecutor", "Savior", "Seer",
-  "Sorcerer", "Sparkmage", "Templar", "Waveshaper",
+  "Deathspeaker", "Druid", "Elementalist", "Enchantress", "Frost Mage",
+  "Harbinger", "Interrogator", "Ironclad", "Lavamancer", "Necromancer",
+  "Persecutor", "Savior", "Seer", "Sorcerer", "Templar",
 ]

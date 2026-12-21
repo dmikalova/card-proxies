@@ -26,6 +26,9 @@ const imageURLFormat = "https://d27a44hjr9gen3.cloudfront.net/cards/%s.png"
 // card.
 const TypeSite = "Site"
 
+// TypeAvatar is the card type of Avatars. They take the avatar card back.
+const TypeAvatar = "Avatar"
+
 // Card is one card of the catalog, with every printing of it.
 type Card struct {
 	ID        string     `json:"id"`

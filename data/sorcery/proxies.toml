@@ -13,6 +13,10 @@
 # owned.toml, minus the copies already printed. If two groups want the same
 # card, the run uses the larger need, not the sum.
 #
+# replace_through names a run in printed.json. The group does not count the
+# copies of that run and the runs before it, so it prints new copies in their
+# place. It stops when a later run has the new copies.
+#
 # Run "mage sorcery:plan" after each change to see the result.
 
 [pdf]
@@ -146,6 +150,13 @@ note = "Errata cards with a printing that shows the new rules text."
 cards = ["Fireball", "Polar Bears", "Coy Nixie"]
 sets = ["008"]
 owned_printing_only = true
+
+[[want]]
+group = "avatar-backs"
+note = "Proxy Avatars from run 2026-12-18-1145, which have the spellbook back. Reprint them with the avatar back."
+cards = ["Dragonlord"]
+sets = ["005"]
+replace_through = "2026-12-18-1145"
 
 [[want]]
 group = "basic-sites"

@@ -42,6 +42,10 @@ type Group struct {
 	// picked printing. Errata use it, because older printings show the old
 	// rules text. Owned groups ignore it.
 	OwnedPrintingOnly bool `toml:"owned_printing_only"`
+	// ReplaceThrough names a run of printed.json. The copies of that run and
+	// of the runs before it do not count as printed, so that the group prints
+	// new copies in their place. Owned groups ignore it.
+	ReplaceThrough string `toml:"replace_through"`
 }
 
 // Line is one card that one group selects.
@@ -51,6 +55,7 @@ type Line struct {
 	Group             string
 	Quantity          int
 	OwnedPrintingOnly bool
+	ReplaceThrough    string
 }
 
 // decodeTOML decodes data into v. A key that v does not have is an error,
@@ -112,6 +117,7 @@ func resolveGroup(catalog *Catalog, g *Group) ([]Line, error) {
 			Group:             g.Name,
 			Quantity:          quantity(card, g),
 			OwnedPrintingOnly: g.OwnedPrintingOnly,
+			ReplaceThrough:    g.ReplaceThrough,
 		})
 	}
 	if err := errors.Join(errs...); err != nil {

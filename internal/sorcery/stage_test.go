@@ -112,6 +112,14 @@ func TestLoadBacks(t *testing.T) {
 		)
 	}
 
+	if backs.Avatar != nil {
+		t.Error("LoadBacks returned an avatar back that the directory does not have")
+	}
+	writeFile(t, filepath.Join(dir, avatarBack+".png"), pngBytes(t, 5, 7))
+	if backs, err = LoadBacks(dir); err != nil || backs.Avatar == nil {
+		t.Errorf("LoadBacks = %v, %v; want an avatar back", backs, err)
+	}
+
 	writeFile(t, filepath.Join(dir, atlasBack+".png"), pngBytes(t, 7, 5))
 	if _, err := LoadBacks(
 		dir,
@@ -136,16 +144,20 @@ func TestStage(t *testing.T) {
 	writeFile(t, filepath.Join(runDir, frontDir, "old.png"), []byte("old"))
 	writeFile(t, filepath.Join(cache, "fireball.png"), pngBytes(t, 5, 7))
 	writeFile(t, filepath.Join(cache, "vesuvius.png"), pngBytes(t, 5, 7))
+	writeFile(t, filepath.Join(cache, "druid.png"), pngBytes(t, 5, 7))
 	entries := []Entry{
 		{Name: "Done", Type: "Magic", Printing: "done", Print: 0},
+		{Name: "Druid", Type: TypeAvatar, Printing: "druid", Print: 1},
 		{Name: "Fireball", Type: "Magic", Printing: "fireball", Print: 2},
 		{Name: "Vesuvius", Type: TypeSite, Printing: "vesuvius", Print: 1},
 	}
 	images := map[string]string{
+		"druid":    filepath.Join(cache, "druid.png"),
 		"fireball": filepath.Join(cache, "fireball.png"),
 		"vesuvius": filepath.Join(cache, "vesuvius.png"),
 	}
-	backs := &Backs{Spellbook: pngBytes(t, 5, 7), Atlas: pngBytes(t, 5, 7)}
+	avatar := pngBytes(t, 6, 7)
+	backs := &Backs{Spellbook: pngBytes(t, 5, 7), Atlas: pngBytes(t, 5, 7), Avatar: avatar}
 
 	if err := Stage(runDir, entries, images, backs); err != nil {
 		t.Fatalf("Stage: %v", err)
@@ -155,9 +167,10 @@ func TestStage(t *testing.T) {
 		t,
 		filepath.Join(runDir, frontDir),
 	), []string{
-		"001-fireball-1.png",
-		"001-fireball-2.png",
-		"002-vesuvius-1.png",
+		"001-druid-1.png",
+		"002-fireball-1.png",
+		"002-fireball-2.png",
+		"003-vesuvius-1.png",
 	}; !slices.Equal(
 		got,
 		want,
@@ -168,12 +181,18 @@ func TestStage(t *testing.T) {
 		t,
 		filepath.Join(runDir, doubleSidedDir),
 	), []string{
-		"002-vesuvius-1.png",
+		"001-druid-1.png",
+		"003-vesuvius-1.png",
 	}; !slices.Equal(
 		got,
 		want,
 	) {
 		t.Errorf("double_sided = %v, want %v", got, want)
+	}
+	if got, err := os.ReadFile(
+		filepath.Join(runDir, doubleSidedDir, "001-druid-1.png"),
+	); err != nil || !bytes.Equal(got, avatar) {
+		t.Errorf("the back of Druid is not the avatar back: %v", err)
 	}
 	if got, want := listDir(
 		t,

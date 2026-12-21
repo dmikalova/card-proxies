@@ -98,9 +98,13 @@ func Plan(p Paths) (*Planned, error) {
 	if err != nil {
 		return nil, err
 	}
+	entries, err := BuildPlan(lines, owned, ledger)
+	if err != nil {
+		return nil, err
+	}
 	return &Planned{
 		Config:    cfg,
-		Entries:   BuildPlan(lines, owned, ledger.PrintedByCard()),
+		Entries:   entries,
 		OwnedFrom: ownedFrom,
 	}, nil
 }
@@ -171,6 +175,9 @@ func StageRun(ctx context.Context, client *http.Client, p Paths, id string) (*St
 	}
 	backs, err := LoadBacks(p.Backs)
 	if err != nil {
+		return nil, err
+	}
+	if err := checkAvatarBack(planned.Entries, backs, p.Backs); err != nil {
 		return nil, err
 	}
 	images, err := newImageSource(ctx, client, p, planned.Config)
@@ -429,4 +436,23 @@ func collectionOf(catalog *Catalog, owned, printed map[string]int) []CollectionC
 		}
 	}
 	return cards
+}
+
+// checkAvatarBack refuses a run that prints an Avatar with card backs but no
+// avatar back, because the Avatar would get the spellbook back.
+func checkAvatarBack(entries []Entry, backs *Backs, dir string) error {
+	if backs == nil || backs.Avatar != nil {
+		return nil
+	}
+	for i := range entries {
+		if e := &entries[i]; e.Print > 0 && e.Avatar() {
+			return fmt.Errorf(
+				"the run prints %s: put an %s back (PNG or JPEG) in %s",
+				e.Name,
+				avatarBack,
+				dir,
+			)
+		}
+	}
+	return nil
 }

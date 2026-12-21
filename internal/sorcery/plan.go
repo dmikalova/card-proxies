@@ -28,32 +28,49 @@ func (e *Entry) Atlas() bool {
 	return e.Type == TypeSite
 }
 
+// Avatar reports whether the card takes the avatar card back.
+func (e *Entry) Avatar() bool {
+	return e.Type == TypeAvatar
+}
+
 // BuildPlan merges the want lines of each card and subtracts what is owned
-// and already printed. owned holds the owned copies by printing ID, and
-// printed the printed copies by card ID.
+// and already printed. owned holds the owned copies by printing ID, and the
+// ledger the printed runs. A nil ledger has no runs.
 //
 // A line subtracts the owned copies of every printing of the card, or with
-// OwnedPrintingOnly only those from the set of its printing. A card in two
-// groups gets the larger need, not the sum, and the printing of that line.
-// The plan lists spellbook cards before atlas cards, each by name.
-func BuildPlan(lines []Line, owned, printed map[string]int) []Entry {
+// OwnedPrintingOnly only those from the set of its printing. With
+// ReplaceThrough, a line subtracts only the copies of later runs. A card in
+// two groups gets the larger need, not the sum, and the printing of that
+// line. The plan lists spellbook cards before atlas cards, each by name.
+func BuildPlan(lines []Line, owned map[string]int, ledger *Ledger) ([]Entry, error) {
+	if ledger == nil {
+		ledger = &Ledger{}
+	}
+	printedAfter := make(map[string]map[string]int)
 	byCard := make(map[string]*Entry)
 	var order []*Entry
 	for _, line := range lines {
+		printed, ok := printedAfter[line.ReplaceThrough]
+		if !ok {
+			var err error
+			if printed, err = ledger.PrintedAfter(line.ReplaceThrough); err != nil {
+				return nil, fmt.Errorf("group %q: %w", line.Group, err)
+			}
+			printedAfter[line.ReplaceThrough] = printed
+		}
 		card := line.Card
 		set := ""
 		if line.OwnedPrintingOnly {
 			set = line.Printing.Set.Code
 		}
 		ownedCopies := ownedOf(card, set, owned)
-		need := line.Quantity - ownedCopies
+		need := max(line.Quantity-ownedCopies-printed[card.ID], 0)
 		e, ok := byCard[card.ID]
 		if !ok {
 			e = &Entry{
 				CardID:      card.ID,
 				Name:        card.Name,
 				Type:        card.Engine.Type,
-				Printed:     printed[card.ID],
 				DoubleFaced: card.Engine.Back != nil,
 			}
 			byCard[card.ID] = e
@@ -64,19 +81,19 @@ func BuildPlan(lines []Line, owned, printed map[string]int) []Entry {
 		if !ok || need > e.Print {
 			e.Print = need
 			e.Owned = ownedCopies
+			e.Printed = printed[card.ID]
 			e.Printing = line.Printing.Slug
 			e.ImageURL = line.Printing.ImageURL()
 		}
 	}
 	entries := make([]Entry, 0, len(order))
 	for _, e := range order {
-		e.Print = max(e.Print-e.Printed, 0)
 		entries = append(entries, *e)
 	}
 	slices.SortFunc(entries, func(a, b Entry) int {
 		return cmp.Or(compareBool(a.Atlas(), b.Atlas()), cmp.Compare(a.Name, b.Name))
 	})
-	return entries
+	return entries, nil
 }
 
 // ownedOf adds up the owned copies of a card's printings, from one set or,
