@@ -98,13 +98,9 @@ func Plan(p Paths) (*Planned, error) {
 	if err != nil {
 		return nil, err
 	}
-	entries, err := BuildPlan(lines, owned, ledger)
-	if err != nil {
-		return nil, err
-	}
 	return &Planned{
 		Config:    cfg,
-		Entries:   entries,
+		Entries:   BuildPlan(lines, owned, ledger.PrintedByCard()),
 		OwnedFrom: ownedFrom,
 	}, nil
 }
