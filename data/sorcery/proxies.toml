@@ -111,10 +111,17 @@ note = "The Dragonlord mini-set: 12 Uniques and the Dragonlord Avatar."
 sets = ["005"]
 
 [[want]]
-group = "beta-avatars"
-note = "The Beta Avatars of the elements."
-cards = ["Flamecaller", "Geomancer", "Sparkmage", "Waveshaper"]
-sets = ["002"]
+group = "avatars"
+note = "Every Avatar. The avatars group of owned.toml lists the ones that I own."
+cards = [
+  "Animist", "Archimago", "Avatar of Air", "Avatar of Earth", "Avatar of Fire",
+  "Avatar of Water", "Battlemage", "Bladedancer", "Corruptor", "Deathspeaker",
+  "Dragonlord", "Druid", "Duplicator", "Elementalist", "Enchantress",
+  "Flamecaller", "Frost Mage", "Geomancer", "Harbinger", "Imposter",
+  "Interrogator", "Ironclad", "Lavamancer", "Magician", "Necromancer",
+  "Pathfinder", "Persecutor", "Realm-Eater", "Savior", "Seer", "Sorcerer",
+  "Sparkmage", "Spellslinger", "Templar", "Waveshaper", "Witch",
+]
 
 [[want]]
 group = "dust-courts"

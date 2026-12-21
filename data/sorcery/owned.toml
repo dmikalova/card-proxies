@@ -25,3 +25,15 @@ note = "Check this list against the box toppers that I have."
 sets = ["002", "004", "006"]
 products = ["BoxTopper"]
 quantity = 1
+
+[[owned]]
+group = "avatars"
+note = "The Avatars that I own. The other 11 are in the avatars want group of proxies.toml."
+quantity = 1
+cards = [
+  "Animist", "Archimago", "Battlemage", "Bladedancer", "Corruptor",
+  "Deathspeaker", "Dragonlord", "Druid", "Elementalist", "Enchantress",
+  "Flamecaller", "Frost Mage", "Geomancer", "Harbinger", "Interrogator",
+  "Ironclad", "Lavamancer", "Necromancer", "Persecutor", "Savior", "Seer",
+  "Sorcerer", "Sparkmage", "Templar", "Waveshaper",
+]
