@@ -146,3 +146,13 @@ note = "Errata cards with a printing that shows the new rules text."
 cards = ["Fireball", "Polar Bears", "Coy Nixie"]
 sets = ["008"]
 owned_printing_only = true
+
+[[want]]
+group = "basic-sites"
+note = "The basic Sites that I do not own. I own Spire and Valley."
+cards = ["Stream", "Wasteland"]
+
+[[want]]
+group = "promos"
+note = "Promo-only cards: a Kickstarter Minion and an Alpha-only Unique."
+cards = ["Relentless Crowd", "Erik's Curiosa"]
